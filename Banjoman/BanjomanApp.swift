@@ -1,0 +1,132 @@
+import SwiftUI
+
+@main
+struct BanjomanApp: App {
+    @State private var tunerModel = TunerViewModel()
+    @State private var playbackModel = PlaybackViewModel()
+    @State private var selectedModule: Module = .dashboard
+
+    enum Module: String, CaseIterable {
+        case dashboard
+        case tuner
+        case library
+        case lessons
+        case metronome
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            NavigationSplitView {
+                sidebar
+                    .navigationSplitViewColumnWidth(200)
+            } detail: {
+                detailView
+            }
+            .preferredColorScheme(.dark)
+            .frame(minWidth: 900, minHeight: 600)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+    }
+
+    // MARK: - Sidebar
+
+    private var sidebar: some View {
+        List(selection: $selectedModule) {
+            Section {
+                Label("Dashboard", systemImage: "house")
+                    .tag(Module.dashboard)
+                Label("Tuner", systemImage: "tuningfork")
+                    .tag(Module.tuner)
+                Label("Library", systemImage: "music.note.list")
+                    .tag(Module.library)
+                Label("Lessons", systemImage: "book")
+                    .tag(Module.lessons)
+                Label("Metronome", systemImage: "metronome")
+                    .tag(Module.metronome)
+            }
+        }
+        .listStyle(SidebarListStyle())
+        .background(Color(hex: "8B5A2B").opacity(0.15))
+    }
+
+    // MARK: - Detail
+
+    @ViewBuilder
+    private var detailView: some View {
+        switch selectedModule {
+        case .dashboard:
+            DashboardView()
+        case .tuner:
+            TunerView()
+        case .library:
+            LibraryView(playbackModel: playbackModel)
+        case .lessons:
+            LessonsPlaceholderView()
+        case .metronome:
+            MetronomePlaceholderView()
+        }
+    }
+}
+
+// MARK: - Placeholders
+
+struct DashboardView: View {
+    var body: some View {
+        VStack {
+            Text("Dashboard")
+                .font(.largeTitle)
+                .foregroundColor(Color(hex: "E6E6E6"))
+            Text("Practice summary, quick tune, recent imports")
+                .foregroundColor(Color(hex: "9A9A9A"))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(hex: "1E1E1E"))
+    }
+}
+
+struct LibraryView: View {
+    let playbackModel: PlaybackViewModel
+
+    var body: some View {
+        HSplitView {
+            // List
+            VStack {
+                Text("Library")
+                    .font(.largeTitle)
+                    .foregroundColor(Color(hex: "E6E6E6"))
+                Text("Import .tef, .musicxml, .gp5, .mid files")
+                    .foregroundColor(Color(hex: "9A9A9A"))
+                Spacer()
+            }
+            .frame(minWidth: 300)
+            .background(Color(hex: "1E1E1E"))
+
+            // Preview with playback controls
+            VStack {
+                PlaybackControlsView()
+                    .frame(width: 400)
+                Spacer()
+            }
+            .background(Color(hex: "1E1E1E"))
+        }
+    }
+}
+
+struct LessonsPlaceholderView: View {
+    var body: some View {
+        Text("Lessons — coming soon")
+            .foregroundColor(Color(hex: "9A9A9A"))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(hex: "1E1E1E"))
+    }
+}
+
+struct MetronomePlaceholderView: View {
+    var body: some View {
+        Text("Metronome — coming soon")
+            .foregroundColor(Color(hex: "9A9A9A"))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(hex: "1E1E1E"))
+    }
+}

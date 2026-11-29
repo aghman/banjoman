@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "id": "rudiments",
+      "title": "Rudiments",
+      "order": 1,
+      "unlock_requirement": null,
+      "lessons": [
+        {
+          "id": "parts-of-banjo",
+          "title": "Parts of the Banjo",
+          "order": 1,
+          "est_minutes": 5,
+          "content_markdown": "# Parts of the Banjo\n\n## The Head\nThe banjo's head is the drum-like surface across the pot. Traditionally made of calf skin, modern banjos use mylar (Remo heads). The head tension affects tone — tighter = brighter.\n\n## The Pot / Resonator\n- **Open-back banjos** — lighter, quieter, mellower. Common in old-time/clawhammer.\n- **Resonator banjos** — louder, brighter, projects forward. Standard for bluegrass.\n\n## The Neck\n- **Fretboard**: Usually rosewood or ebony, 22 frets.\n- **5th string peg**: The short drone string starts at the 5th fret, not the headstock. This is unique to the banjo.\n- **Position markers**: Inlays at frets 3, 5, 7, 10, 12, 15, 17.\n\n## The Bridge\nA floating maple bridge sits on the head, transferring string vibration. Placement affects intonation — distance from 12th fret to bridge = distance from nut to 12th fret.\n\n## The Tailpiece\nHolds string ends. Adjusts downward pressure on bridge (affects volume and tone).\n\n## The Strings\n5 strings (from bottom, closest to floor):\n- **1st (D)** — highest pitch, plain steel\n- **2nd (B)** — plain steel\n- **3rd (G)** — plain steel\n- **4th (D)** — wound (lowest of the full-length strings)\n- **5th (G)** — short drone, plain steel, highest pitch overall\n\nThe 5th string is the banjo's signature — a high-pitched drone that doesn't change with fretting.",
+          "quiz": [
+            {"question": "Which string is the short drone string?", "answer": "5th string", "type": "text"},
+            {"question": "What material are modern banjo heads typically made from?", "answer": "Mylar", "type": "text"},
+            {"question": "How many frets does a standard banjo have?", "answer": "22", "type": "numeric"}
+          ],
+          "resources": [
+            {"title": "Deering Banjo Anatomy", "url": "https://www.deeringbanjos.com/pages/banjo-anatomy"},
+            {"title": "Banjo Setup Guide", "url": "https://www.banjohangout.org/lessons/setup/"}
+          ]
+        },
+        {
+          "id": "holding-the-banjo",
+          "title": "How to Hold the Banjo",
+          "order": 2,
+          "est_minutes": 5,
+          "content_markdown": "# Holding the Banjo\n\n## Seated Position\nSit upright. Rest the pot on your right thigh (for right-handed players). The neck angles slightly up and left, around 30-45° from horizontal. Don't grip — let the banjo sit naturally.\n\n## The Strap\nUse a strap even when seated — it keeps the banjo stable. Attach to brackets near the neck and tailpiece. The strap goes over your right shoulder.\n\n## Left Hand\nThumb rests lightly on the back of the neck (not wrapped over the top). Fingertips press strings just behind the frets. Keep fingernails short.\n\n## Right Hand\nRest your forearm on the armrest. Your hand hovers over the head near the bridge. Two styles:\n\n### Three-Finger (Scruggs / Bluegrass)\n- Thumb pick on thumb\n- Metal fingerpicks on index and middle\n- Ring and pinky fingers plant lightly on the head for stability\n- Thumb plays 5th, 4th, 3rd strings (downward)\n- Index plays 2nd, 1st (upward)\n- Middle plays 1st (upward)\n\n### Clawhammer (Old-Time)\n- No picks\n- Hand forms a loose fist\n- Striking: back of middle or index fingernail strikes strings downward\n- Thumb catches the 5th string on the upstroke\n\n## Common Mistakes\n- Hunching forward → shoulder/back pain\n- Death-gripping the neck → slow chord changes\n- Resting left palm against neck → muted strings",
+          "quiz": [
+            {"question": "Which fingers plant on the head for three-finger style?", "answer": "Ring and pinky", "type": "text"},
+            {"question": "Does the thumb play the 5th, 4th, and 3rd strings in Scruggs style?", "answer": "True", "type": "boolean"},
+            {"question": "Which shoulder does the strap go over (for right-handed players)?", "answer": "Right", "type": "text"}
+          ],
+          "resources": [
+            {"title": "Jim Pankey — Holding the Banjo", "url": "https://www.youtube.com/@JimPankey"},
+            {"title": "Brainjo — Proper Posture", "url": "https://www.brainjo.academy"}
+          ]
+        },
+        {
+          "id": "reading-tablature",
+          "title": "Reading Banjo Tablature",
+          "order": 3,
+          "est_minutes": 10,
+          "content_markdown": "# Reading Banjo Tablature\n\n## What is Tab?\nTablature (tab) shows *where* to put your fingers, not what notes to play. Each of the 5 lines represents a banjo string:\n\n```\n1st ──────── D (highest full-length string)\n2nd ──────── B\n3rd ──────── G\n4th ──────── D (lowest full-length string)\n5th ──────── g (short drone, highest pitch)\n```\n\nNumbers on a line = which fret to press. `0` = open string (no fretting).\ni\n## Example: G Chord\n```\nD ───0───│ Open 1st\nB ───0───│ Open 2nd\nG ───0───│ Open 3rd\nD ───0───│ Open 4th\ng ───0───│ Open 5th\n```\nAll open strings strummed = G major chord in Open G tuning.\n\n## Example: C Chord\n```\nD ───2───│ Index finger, 2nd fret\nB ───1───│ Middle finger, 1st fret\nG ───0───│ Open\nD ───2───│ Ring finger, 2nd fret\ng ───0───│ Open\n```\n\n## Rhythm Notation\n- **Quarter note:** space between numbers (1 beat)\n- **Eighth note:** numbers closer together (½ beat)\n- **Hammer-on:** `h` (e.g., `2h3` = pick 2nd fret, hammer 3rd)\n- **Pull-off:** `p` (e.g., `3p2` = pick 3rd fret, pull-off to 2nd)\n- **Slide:** `sl` or `/` (e.g., `2/4` = slide from 2nd to 4th fret)\n- **Choke/Bend:** `b` (e.g., `2b3` = bend at 2nd fret to pitch of 3rd)\n\n## Reading Exercise\n```\nD ───0───────0───│──0───────0───│\nB ────0──────0───│───0──────0───│\nG ─────0───0────│────0───0────│\nD ──────────────│─────────────│\ng ─0────0───────│0────0───────│\n```\nThis is a forward roll pattern — thumb alternates on 5th string, index and middle play the others.",
+          "quiz": [
+            {"question": "What does '0' mean in banjo tab?", "answer": "Open string — no fretting", "type": "text"},
+            {"question": "Which line represents the 5th string (short drone)?", "answer": "Bottom line", "type": "text"},
+            {"question": "What does '2h3' mean?", "answer": "Pick 2nd fret, hammer-on to 3rd fret", "type": "text"},
+            {"question": "How many beats is an eighth note?", "answer": "0.5", "type": "numeric"},
+            {"question": "What is the Open G chord in tab?", "answer": "All zeros: 00000", "type": "text"}
+          ],
+          "resources": [
+            {"title": "Banjo Hangout Tab Archive", "url": "https://www.banjohangout.org/tab/"},
+            {"title": "TablEdit Software", "url": "https://www.tableedit.com/"}
+          ]
+        },
+        {
+          "id": "tuning-banjo",
+          "title": "Tuning Your Banjo",
+          "order": 4,
+          "est_minutes": 10,
+          "content_markdown": "# Tuning Your Banjo\n\n## Open G (Standard Bluegrass)\n```\n1st: D4 (293.7 Hz)\n2nd: B3 (246.9 Hz)\n3rd: G3 (196.0 Hz)\n4th: D3 (146.8 Hz)\n5th: G4 (392.0 Hz)  ←  highest pitch!\n```\n\n## Tuning Order\nStart with 4th string (lowest), work to 1st, then 5th last:\n1. Tune 4th string to D (reference or tuner)\n2. Fret 4th string at 5th fret → matches open 3rd string (G)\n3. Fret 3rd string at 4th fret → matches open 2nd string (B)\n4. Fret 2nd string at 3rd fret → matches open 1st string (D)\n5. The 5th string is special — fret 4th string at 12th fret harmonic → matches 5th string open\n\n## Tips\n- New strings stretch — tune, stretch gently, tune again\n- Banjos drift in tuning faster than guitars. Re-tune frequently.\n- Use the Reference Tone button in the Tuner to hear the target pitch.\n- Humidity changes affect the head tension → affects tuning.",
+          "quiz": [
+            {"question": "Which string has the highest pitch on the banjo?", "answer": "5th string, G4", "type": "text"},
+            {"question": "What string do you tune first in Open G?", "answer": "4th string", "type": "text"},
+            {"question": "How do you match the 4th and 3rd strings for tuning?", "answer": "Fret 4th at 5th fret, match open 3rd", "type": "text"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "first-pick-patterns",
+          "title": "First Pick Patterns",
+          "order": 5,
+          "est_minutes": 15,
+          "content_markdown": "# First Pick Patterns\n\n## Right Hand Setup\n- Thumb pick on thumb\n- Metal fingerpick on index (curved to match fingertip)\n- Metal fingerpick on middle\n- Ring and pinky planted lightly on the head\n\n## Pattern 1: Single-String Alternation\nPractice on the 1st string (open):\ni```\niD ─0─0─0─0─│ T I T I (thumb-index-thumb-index)\ni```\ni```\niD ─0─0─0─0─│ I M I M (index-middle-index-middle)\ni```\ni\n## Pattern 2: Two-String\ni```\niD ───0─0────0─0─│\nig ─0─────0─────│ Thumb + index alternating\ni```\ni\n## Pattern 3: Forward Roll (the essential pattern)\ni```\niD ──────0─────│\niB ───0────0───│\niG ─0──0──────│\niD ───────────│\nig ─0─0────0─0─│\ni```\niCount: \"1 and 2 and 3 and 4 and\"\niThumb: 3rd, 5th, 3rd, 5th  (on the beat)\niIndex: 2nd string   (on the \"and\")\niMiddle: 1st string  (on the \"and\")\ni\n## Practice Tips\n- Start at 60 BPM (use the metronome, Cmd+5)\n- Focus on even rhythm, not speed\n- 2 minutes daily beats 30 minutes weekly\n- Record yourself and listen back",
+          "quiz": [
+            {"question": "Which fingers plant on the banjo head for stability?", "answer": "Ring and pinky", "type": "text"},
+            {"question": "In a forward roll, which finger plays the 1st string?", "answer": "Middle", "type": "text"},
+            {"question": "What BPM should you start at?", "answer": "60", "type": "numeric"}
+          ],
+          "resources": [
+            {"title": "Ear Scruggs — Foggy Mountain Breakdown (1960)", "url": "https://www.youtube.com/watch?v=example"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rolls",
+      "title": "Rolls",
+      "order": 2,
+      "unlock_equirement": {"module": "rudiments", "completion_pct": 80},
+      "lessons": [
+        {
+          "id": "foward-roll-ariations",
+          "title": "Forward Roll Variations",
+          "order": 1,
+          "est_minutes": 10,
+          "content_markdown": "# Forward Roll Variations\n\nThe forward roll is the foundation. Master these variations before moving on.\n\n## Standard Forward Roll (Review)\n```\niD ──────0─────│\niB ───0────0───│\niG ─0──0──────│\niD ───────────│\nig ─0─0────0─0─│\ni```\niT M T I T M T I  (Thumb-Middle-Thumb-Index)\ni\n## Variation 1: Forward with 4th String\ni```\niB ────0────0──│\niG ─0──0──────│\niD ────0──────│\nig ─0─0────0─0─│\ni```\ni\n## Variation 2: Forward-Reverse Pattern\ni```\niD ───0────0───│\niB ─────0────0─│\niG ─0──0──────│\niD ───────────│\nig ─0─0────0─0─│\ni```\niT I M T I M T I — index and middle swap order.\ni\n## Variation 3: Foggy Mountain Roll\ni```\niD ──────0─────│\niB ───0─0───0─0─│\niG ─0──────────│\niD ────────────│\nig ─0─0────0─0─│\ni```\niT I M T I M T M — middle plays twice in a row on the 1st string.\ni\n## Practice Plan\n1. Variation 1 at 60 BPM, 2 min\n2. Variation 2 at 60 BPM, 2 min\n3. Variation 3 at 60 BPM, 2 min\n4. Increase 5 BPM when clean for 30 seconds",
+          "quiz": [
+            {"question": "What is the picking pattern for a standard forward roll?", "answer": "T M T I T M T I", "type": "text"},
+            {"question": "Which variation introduces the 4th string?", "answer": "Variation 1", "type": "text"},
+            {"question": "In the Foggy Mountain roll, which pick plays twice in a row?", "answer": "Middle", "type": "text"},
+            {"question": "Does the thumb always alternate on the 3rd and 5th strings in every forward roll?", "answer": "false", "type": "boolean"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "backward-roll",
+          "title": "Backward Roll",
+          "order": 2,
+          "est_minutes": 10,
+          "content_markdown": "# Backward Roll\n\nThe backward roll is the mirror of the forward roll — it creates a different feel essential for certain songs and licks.\n\n## Standard Backward Roll\n```\nD ─0──────0────│\nB ───0─────0───│\nG ────0─────0─│\nD ───────────│\ng ─0─0────0─0─│\n```\nM I T M I T M I  (Middle-Index-Thumb-Middle-Index-Thumb)\n\n## Backward with 4th String\ni```\niG ─0────0─────│\niD ───0────0───│\niD ────0────0─│\ng ─0─0────0─0─│\ni```\ni\n## Alternating Forward/Backward\ni```\ni│ T M T I | M I T M │ T M T I | M I T M │\ni│ forward | backward | forward | backward │\ni```\niPractice switching smoothly — this appears in many songs.\ni\n## Application: \"Cripple Creek\" A-section uses backward-to-foward transitions.",
+          "quiz": [
+            {"question": "What is the picking pattern for a backward roll?", "answer": "M I T M I T M I", "type": "text"},
+            {"question": "How does the backward roll differ from the forward roll?", "answer": "It reverses direction — leads with middle and index instead of thumb", "type": "text"},
+            {"question": "Which classic banjo song uses alternating forward/bacward rolls?", "answer": "Cripple Creek", "type": "text"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "alternating-thumb-roll",
+          "title": "Alternating Thumb Roll",
+          "order": 3,
+          "est_minutes": 10,
+          "content_markdown": "# Alternating Thumb Roll\n\nThis roll creates a driving, melodic feel. The thumb plays on every eighth note, alternatng between strings.\n\n## Standard Alternating Thumb\n\ni```\niD ─────0────0─│\niB ───0───0──0───│\niG ─0──0────0──0─│\niD ────────────│\nig ─0──0────0──0─│\ni```\niT I T M T I T M — thumb leads every pair.\ni\n## With String Changes\ni```\niB ───0──0──0───│\niG ─0──0──0──0─│\niD ─0──0───0──0─│\nig ─0──0───0──0─│\ni```\niThumb moves between 4th, 3rd, and 5th strings.\n\n## Musical Application\nThe alternating thumb roll is the backbone of melodic-style banjo. Use it for:\n- \"Earl's Breakdown\"\n- \"Flint Hill Special\"\n- \"Shukin' the Corn\"",
+          "quiz": [
+            {"question": "In an alternating thumb roll, which pick plays on every eighth note?", "answer": "Thumb", "type": "text"},
+            {"question": "Which style of banjo playing relies heavily on the alternating thumb roll?", "answer": "Melodic-style", "type": "text"},
+            {"question": "Name one song listed that uses this roll.", "answer": "Earl's Brekdown", "type": "text", "accept": ["Earl's Brekdown", "Flint Hill Special", "Shukin' the Corn"]}
+          ],
+          "resources": []
+        },
+        {
+          "id": "index-lead-rolls",
+          "title": "Index-Lead Rolls",
+          "order": 4,
+          "est_minutes": 10,
+          "content_markdown": "# Index-Lead Rolls\n\nIndex-leading patterns shift the rhythmic emphasis — the \"and\" becomes the downbeat feel. Esential for syncopated licks.\n\n## Standard Index Lead\n\ni```\niD ─0───0──────│\niB ───0──0──0──│\niG ─────0───0──│\niD ───────────│\nig ─0─0──0─0───│\ni```\niI T M T I T M T\n\n## Square Roll (Index-Middle Lead)\ni```\niD ─0──0──0──0──│\niB ───────────│\niG ───0──0──0──│\niD ───────────│\nig ─0──0──0──0─│\ni```\niI M T I M T I M — index and middle lead together, thumb fills.\n\n## Mixed Lead Practice\nCombine all four roll types in sequence:\ni```\niForward → Backward → Alt Thumb → Index Lead → repeat\ni```\ni2 measures each, at 80 BPM, seamless transitions.",
+          "quiz": [
+            {"question": "What is the picking pattern for the Index Lead roll?", "answer": "I T M T I T M T", "type": "text"},
+            {"question": "What is the 'Squre Roll'?", "answer": "Index-Middle-Thumb repeating pattern with index and middle leading", "type": "text"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "roll-combinations",
+          "title": "Roll Combinations & Transitions",
+          "order": 5,
+          "est_minutes": 15,
+          "content_markdown": "# Roll Combinations & Transitions\n\nReal banjo playing mixes rolls constantly within a single song. This lesson practices seamless switching.\n\n## Exercise 1: Two-Bar Cominations\ni```\niBar 1 (Forward):    T M T I T M T I\niBar2 (Backward):    M I T M I T M I\niBar3 (Alt Thumb):   T I T M T I T M\niBar4 (Index Lead):  I T M T I T M T\ni```\niCycle through all four, 2 bars each.\ni\n## Exercise 2: Chord-Cange with Rolls\ni```\ni| G (Forward) | C (Backward) | D7 (Alt Thumb) | G (Index Lead) |\ni```\n\n## Exercise 3: Mid-Roll Switch\nSwitch rolls mid-bar:\ni```\niBeat 1-2: Forward  | Beat 3-4: Backward |\niBeat1-2: Alt Thumb | Beat 3-4: Index Lead |\ni```\n\n## Self-Assesment Checklist\n- [ ] Smooth transitions (no hestation)\n- [ ] Even rhythm at 80 BPM\n- [ ] Clean tone on every note\n- [ ] Thumb pick volume consistent\n- [ ] No extra string noise",
+          "quiz": [
+            {"question": "How long should each roll be played in Exercise 1?", "answer": "2 bars each", "type": "text"},
+            {"question": "What chords are used in Exercise2?", "answer": "G, C, D7", "type": "text"},
+            {"question": "How do you switch rolls mid-bar?", "answer": "Cange pattern on beat 3", "type": "text"}
+          ],
+          "resources": []
+ },
+        {
+          "id": "roll-speed-building",
+          "title": "Roll Speed Building",
+          "order": 6,
+          "est_minutes": 15,
+          "content_markdown": "# Roll Speed Building\n\nSpeed comes from efficiency, not tension. This lesson uses the metronome to build up gradually.\n\n## The Speed Pyamid\ni```\ni120 BPM ────────  peak (15 sec)\ni110 BPM ──────\ni100 BPM ─────\ni90 BPM  ────\ni80 BPM  ───\ni70 BPM  ──\ni60 BPM  ─    base (30 sec)\ni```\ni\n## Protocol\n1. Start at 60 BPM — forward roll, 30 seconds. No tension.\n2. Jump +10 BPM — 30 seconds. If clean, continue.\n3. Continue +10 until you hit your \"wall\" (notes become uneven).\ni4. At your wall: 15 seconds, then back down.\ni5. Cool-down at 60 BPM for 30 seconds.\ni\n## Key Principles\n- **Stay loose** — If your forearm tightens, slow down.\n- **Even timing** — Better clean at 80 BPM than sloppy at 120.\n- **Light touch** — You don't need to pick hard. Let the microphone do the work.\n- **Daily practice** — 5 minutes every day beats 30 minutes once a week.\ni\n## Speed Goals (realistic timeline)\n- Week 1: clean at 80 BPM\n- Week 4: clean at 100 BPM\n- Week 8: clean at 120 BPM\n- 6 months: 140+ BPM\n\n## Use the App\nThe Play-Along mode will score your timing accuracy. Aim for ≥90% before increasing tempo.",
+          "quiz": [
+            {"question": "How many BPM do you increase per step in the speed pyamid?", "answer": "10", "type": "numeric"},
+            {"question": "What should you do if your forearm tightens?", "answer": "Slow down", "type": "text"},
+            {"question": "What is the realistic 4-week speed goal for a beginner?", "answer": "Clean at 100 BPM", "type": "text"}
+          ],
+          "resources": []
+        }
+      ]
+    },
+    {
+      "id": "chords",
+      "title": "Chords",
+      "order": 3,
+      "unlock_equirement": {"module": "rolls", "completion_pct": 80},
+      "lessons": [
+        {
+          "id": "open-g-chords",
+          "title": "Open G Family Chords",
+          "order": 1,
+          "est_minutes": 10,
+          "content_markdown": "# Open G Family Chords\n\nIn Open G tuning, struming all open strings gives a G major chord. Learn the basic chord shapes.\n\n## G Major (Open)\ni```\niD ─0──\niB ─0──\niG ─0──\niD ─0──\ng ─0──\ni```\niStrum all five strings. This is your \"home\" chord.\ni\n## C Major\ni```\niD ─2── (index)\niB ─1── (middle)\niG ─0──\niD ─2── (ring)\ng ─0──\ni```\niBarre-style shape. Strum strings 1-4, optional 5th.\ni\n## D7 (Dominant 7th)\ni```\niD ─0──\niB ─1── (index)\niG ─2── (middle)\niD ─0──\ng ─0──\ni```\niClassic bluegrass \"five chord.\" Strum all strings.\n\n## The Basic Progression\ni```\ni| G    | G    | C    | C    |\ni| G    | G    | D7   | D7   |\ni| G    | G    | C    | C    |\ni| G  D7| G    |      |      |\ni```\niThis is the backbone of hundreds of bluegrass songs.\n\n## Chord Change Practice\n- G → C → G: lift and place all fingers simultaneously\n- G → D7: minimal movement — just add 2nd fret on 3rd string\n- Watch your left thumb — keep it on the back of the neck",
+          "quiz": [
+            {"question": "What chord do all open strings make in Open G tuning?", "answer": "G major", "type": "text"},
+            {"question": "What frets form a C major chord?", "answer": "2nd fret 1st string, 1st fret 2nd, 2nd fret 4th", "type": "text"},
+            {"question": "What is the 'five chord' in G?", "answer": "D7", "type": "text"},
+            {"question": "How many songs use the G-C-D7 progression?", "answer": "Hundreds — it's the I-IV-V of bluegrass", "type": "text"}
+          ],
+          "resources": [
+            {"title": "Banjo Chords Chart", "url": "https://www.banjohangout.org/lessons/chords/"}
+          ]
+        },
+        {
+          "id": "bare-chords",
+          "title": "Bare Chords",
+          "order": 2,
+          "est_minutes": 15,
+          "content_markdown": "# Barre Chords\n\nBarre chords let you move chord shapes up and down the neck, unlocking every key.\n\n## F-Shape Barre (Major)\ni```\niD ────5── (pinky)\niB ────3── (index, barre 3rd fret)\niG ────4── (middle)\niD ────3── (index, barre)\ng ────x── (mute or open)\ni```\niRoot on 4th string. Movable shape:\n- 3rd fret = F\n- 5th fret = G\n- 7th fret = A\n- 8th fret = Bb\ni\n## D-Shape Barre (Major)\ni```\niD ────2── (index)\niB ────3── (middle)\niG ────2── (index, barre)\niD ────4── (pinky)\ng ────2── (index, barre)\ni```\niRoot on 2nd string. Movable shape:\n- 2nd fret = E\n- 4th fret = F#\ni- 5th fret = G\n- 9th fret = B\ni\n## Barre Technique\n- Roll your index finger slightly onto its side (the bony edge presses better)\n- Position just behind the fret\n- Practice baring just strings 2-3 first, then add more\n- Check each string individually — any buzzing means adjust pressure\n\n## Practice Exercise\nPlay the G-C-D7 progression using ONLY barre chords:\ni```\ni| G (F-shape, 5th) | C (F-shape, 10th) | D7 (open) | G (F-shape, 5th) |\ni```",
+          "quiz": [
+            {"question": "What fret is the F-shape barre at for a G major chord?", "answer": "5", "type": "numeric"},
+            {"question": "In the F-shape barre, which string is the root?", "answer": "4th string", "type": "text"},
+            {"question": "How should you position your index finger for a clean barre?", "answer": "Roll slightly onto its side, just behind the fret", "type": "text"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "minr-seventh-chords",
+          "title": "Minor & Seventh Chords",
+          "order": 3,
+          "est_minutes": 15,
+          "content_markdown": "# Minor & Seventh Chords\n\nMoving beyond major chords — minors and sevenths add color and tension.\n\n## G Minr\ni```\niD ───3── (pinky)\niB ───3── (ring)\niG ───3── (middle)\niD ───0──\ng ───0──\ni```\niBarre the 3rd fret with middle, ring, pinky.\n\n## E Minr\ni```\niD ───0──\niB ───0──\niG ───0──\niD ───2── (index)\ng ───0──\ni```\niEasy — just add one finger to the open G shape.\n\n## A Minr (F-shape minor variant)\ni```\niD ────5── (pinky)\niB ────4── (ring)\niG ────3── (middle)\niD ────4── (ring, same fret as B)\ng ────x──\ni```\ni\n## G7 (Dominant 7th of G)\ni```\niD ───3── (ring)\niB ───0──\niG ───0──\niD ───0──\ng ───0──\ni```\ni\n## Common Bluegrass Progressions\ni```\ni| G | G | C | C | G | Em | Am | D7 |\ni```\ni```\ni| G | Bm | C | Cm | G | D7 | G | G |\ni```\ni\n## Practice\nPlay each progression with clean chord changes. Use the metronome at 60 BPM — one strum per beat.",
+          "quiz": [
+            {"question": "How do you form an E minor chord from open G?", "answer": "Add index finger at 2nd fret, 4th string — keep everything else open", "type": "text"},
+            {"question": "What is the chord progression for Exercise 1?", "answer": "G - C - G - Em - Am - D7", "type": "text"},
+            {"question": "How many fingers form the G7 chord?", "answer": "1", "type": "numeric"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "up-the-neck-chords",
+          "title": "Up-the-Neck Chord Shapes",
+          "order": 4,
+          "est_minutes": 15,
+          "content_markdown": "# Up-the-Neck Chord Shapes\n\nPlaying above the 5th fret unlocks the upper register — essential for breaks and solos.\n\n## D Position (5th Fret)\ni```\niD ───5── (index)\niB ───5── (index, barre)\niG ───5── (index)\niD ───5── (index)\ng ───5── (index)\ni```\niFull 5th fret barre = D major.\ni\n## The \"D-Tunng\" Shape\ni```\niD ───7──\niB ───7──\niG ───7──\niD ───7──\ng ───0── (or 7)\ni```\niBarre at 7th fret = E major.\ni\n## Vampng\nVamping is the rhythmic chord \"chop\" used for backup. Choke the strings with left hand immediately after struming:\n1. Strum chord\n2. Release left-hand pressure (don't lift fingers off strings, just relax)\n3. The strings mute\n4. Creates a percussive \"chuck-a\" sound\ni\n## Up-the-Neck Practice\nPlay G-C-D7 entirely above the5th fret:\ni```\ni| G (12th, D-shape) | C (17th, F-shape) | D7 (10th) | G (12th) |\ni```",
+          "quiz": [
+            {"question": "What chord does a full barre at the5th fret produce in Open G?", "answer": "D major", "type": "text"},
+            {"question": "What is vamping?", "answer": "Rythmic chord chopping where you mute the strings after each strum", "type": "text"},
+            {"question": "Where would you play a G major chord using a D-shape barre?", "answer": "12", "type": "numeric"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "chord-melody-basics",
+          "title": "Chord Melody Basics",
+          "order": 5,
+          "est_minutes": 15,
+          "content_markdown": "# Chord Melody Basics\n\nChord melody combines chords and melody notes simultaneously — the banjo plays both harmony and lead.\n\n## The Concept\nHold a chord shape, then lift or add fingers to play melody notes within that shape. The drone strings (5th and sometimes 4th) ring throughout.\n\n## Simple Example: \"You Are My Sunshine\"\ni```\niG                             C\niD ───0──────0──│──0──────0──│──2──────2──│──2──────2──│\niB ───0──────0──│──0──────0──│──1──────1──│──1──────1──│\niG ───0──────0──│──0──────0──│──0──────0──│──0──────0──│\niD ───0──────0──│──0──────0──│──2──────2──│──2──────2──│\ng ───0──────0──│──0──────0──│──0──────0──│──0──────0──│\ni```\niKeep the G chord shape, then move to C — the melody is in the chord changes.\n\n## Adding a Roll\nUse a forward roll but change the left-hand chord on beat 1:\ni```\niT M T I T M T I  — same right-hand pattern, left hand changes chords.\ni```\ni\n## Practice\nChooe a simple song (3-4 chords), and:\n1. Play just the chords in time\n2. Add a simple roll pattern\n3. Emphasize the melody note (typically the1st or 2nd string)",
+          "quiz": [
+            {"question": "What is chord melody?", "answer": "Playing chords and melody simultaneously on one instrument", "type": "text"},
+            {"question": "How do you start learning chord melody?", "answer": "Play chords in time, then add a roll pattern while changing chords", "type": "text"}
+          ],
+          "resources": []
+        }
+      ]
+    },
+    {
+      "id": "songs",
+      "title": "Songs",
+      "order": 4,
+      "unlock_requirement": {"module": "chords", "completion_pct": 80},
+      "lessons": [
+        {
+          "id": "cripple-crek",
+          "title": "Cripple Creek",
+          "order": 1,
+          "est_minutes": 20,
+          "content_markdown": "# Cripple Creek\n\nThe quintessential first banjo song. A-section uses alternating thumb/forward rolls; B-section introduces slides and pull-offs.\n\n**Tunng:** Open G (gDGBD)\n**Difculty:** Beginner\n**Tempo:** 100-120 BPM (learn at 80)\n\n## A-Section (Melody)\ni```\niD ───────────│──0──────0─│──────────│──0──────0─│\niB ───────────│────0──────│──────────│────0──────│\niG ─0──────0──│─────0─────│0──────0──│─────0─────│\niD ───0──────0│0─────────│─0──────0─│0─────────│\ng ─────0─────│────0─────│────0─────│────0─────│\ni```\ni\"Up on Cripple Creek...\"\ni\n## B-Section (Slides & Pull-Ofs)\ni```\niD ───2/4──4p2─0│────────0──│──2/4──4p2─0│────────0──│\niB ─0─────────│──0───0────│0─────────│──0───0────│\niG ───────────│───0──────│──────────│───0──────│\niD ───────────│──────────│──────────│──────────│\ng ───────────│──────────│──────────│──────────│\ni```\ni\"Goin' down to Cripple Creek...\"\ni\n## Technique Notes\n- Slide (2/4): Pick at 2nd fret, slide to 4th fret — keep pressure\n- Pull-off (4p2): Pick 4th fret, pull finger off to sound 2nd fret\n- Keep the thumb steady on 3rd and 5th strings\n\n## Practice Plan\n1. A-section only, 5 min at 60 BPM\n2. B-section only, 5 min at 60 BPM\n3. Full song, 5 min at 70 BPM\ni4. Increase 5 BPM when clean\n\n## Play-Along Mode\nUse the app's play-along scoring. Target: 80% accuracy at 80 BPM before moving on.",
+          "quiz": [
+            {"question": "What tuning is Cripple Creek in?", "answer": "Open G", "type": "text"},
+            {"question": "What techniques are used in the B-section?", "answer": "Slides and pull-offs", "type": "text"},
+            {"question": "What is the target accuracy for play-along before moving on?", "answer": "80% at 80 BPM", "type": "text"}
+          ],
+          "resources": [
+            {"title": "Ear Scruggs — Cripple Creek", "url": "https://www.youtube.com/watch?v=example"}
+          ]
+        },
+        {
+          "id": "foggy-mountin-breakdown",
+          "title": "Foggy Mountain Breakdown",
+          "order": 2,
+          "est_minutes": 25,
+          "content_markdown": "# Foggy Mountain Breakdown\n\nThe most famous banjo instrumental. Built on the Foggy Mountain roll with slides, hammer-ons, and pull-offs.\n\n**Tunng:** Open G (gDGBD)\n**Difculty:** Intermediate\n**Tempo:** 140-160 BPM (learn at 90)\n\n## Main Theme (Opening)\ni```\niD ───────0────│─────────│──────0────│─────────│\niB ───0h1──1p0──0│────0─────│──0h1──1p0──0│────0─────│\niG ─0─────────│──0───0────│0─────────│──0───0────│\niD ──────────│0──────0───│─────────│0─────────│\ng ─0──0─0─0──0─│────0─────│0──0─0─0──0─│────0─────│\ni```\ni\n## Technique Notes\n- **Hamer-on (0h1):** Pick open 2nd string, hammer index onto 1st fret\n- **Pul-off (1p0):** Pick at 1st fret, pull off to open\n- **Foggy Mountain Roll:** T I M T I M T M — middle plays twice\n- The 2nd string carries the melody; thumb drives the rhythm\n\n## Section Breakdown\nA (opening) → A (repeat) → B (higher, 5th-12th positions) → A → End\n\n## Practice Plan\n1. Practice the Foggy Mountain roll alone, 3 min at 90 BPM\n2. Learn A-section notes without roll, 5 min\n3. Add roll slowly, 5 min at 70 BPM\ni4. B-section (advanced — learn the A-section solidly first)\ni\n## Play-Along\nTarget: 75% accuracy at 90 BPM for the A-section.\n\n## Historical Note\nRecorded by Eal Scruggs and Lester Flatt in 1949. Won a Gramy and was used in the film \"Bonnie and Clyde\" (1967).",
+          "quiz": [
+            {"question": "What roll is Foggy Mountain Breakdown built on?", "answer": "Foggy Mountain roll: T I M T I M T M", "type": "text"},
+            {"question": "Who recorded the famous 1949 version?", "answer": "Eal Scruggs and Lester Flatt", "type": "text"},
+            {"question": "What is the hammer-on sequence in the main theme?", "answer": "0h1 on the 2nd string", "type": "text"}
+          ],
+          "resources": [
+            {"title": "Ear Scruggs — Foggy Mountain Breakdown", "url": "https://www.youtube.com/watch?v=example"}
+          ]
+        },
+        {
+          "id": "balad-of-jed-clampet",
+          "title": "Ballad of Jed Clampett",
+          "order": 3,
+          "est_minutes": 20,
+          "content_markdown": "# Ballad of Jed Clampett\n\nThe \"Beverly Hillbillies\" theme — a great song for practicing melodic runs and hammer-ons.\n\n**Tunng:** Open G (gDGBD)\n**Difculty:** Beginner-Intermediate\n**Tempo:** 120 BPM (learn at 80)\n\n## Main Theme\ni```\niD ─0──────0────│──0──0─0──0─0│──0──────0────│──0──0─0──0─0│\niB ───0h1──1─0──│───0──0───│───0h1──1─0──│───0──0──│\niG ──────────0│───0──0────0│─────────0│───0──0───│\niD ──────────│0─────────│─────────│0─────────│\ng ─0─0─0─0──0──│0──0─0─0──0─│0─0─0─0──0──│0──0─0─0──0─│\ni```\ni\"Come and listen to a story 'bout a man named Jed...\"\ni\n## Technique Focus\n- The melody is primarily on the2nd string\n- Hammer-on 0→1 on the2nd string is the signature lick\n- Keep the roll steady — the melody fits inside the roll pattern\n\n## Chord Stucture\ni```\ni| G | G | C | C | G | D7 | G | G |\ni```\ni\n## Practice Plan\n1. Play chords only (strum on beat 1), 2 min\n2. Play melody with simple forward roll, 5 min at 70 BPM\n3. Add hammer-ons and slides, 5 min at 80 BPM\ni4. Full song at target tempo\n\n## Play-Along\nTarget: 80% accuracy at 85 BPM.\n\n## Fun Fact\nThe song was written by Pual Henning and performed by Lester Flatt and Eal Scruggs. It reached #1 on the country charts and #44 on the pop charts in 1962.",
+          "quiz": [
+            {"question": "What TV show is this song the theme for?", "answer": "The Beverley Hillbillies", "type": "text"},
+            {"question": "What is the chord progression?", "answer": "G - C - G - D7 - G", "type": "text"},
+            {"question": "Which string carries most of the melody?", "answer": "2nd string", "type": "text"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "dueling-banjo",
+          "title": "Dueling Banjos",
+          "order": 4,
+          "est_minutes": 25,
+          "content_markdown": "# Dueling Banjos\n\nThe iconic \"guitar vs banjo\" piece from the film \"Deliverance\" (1972). A study in dynamics, call-and-response, and building tension.\n\n**Tuning:** Open G (gDGBD) → capo 2nd fret (A major sound)\n**Difficulty:** Intermediate\n**Tempo:** Starts slow (~80), accelerates to ~160 BPM\n\n## The Build-Up Structure\n1. Guitar solo (slow, 80 BPM) — you rest\n2. Banjo enters, matches guitar — same melody\n3. Banjo solo — variations and embellishments\n4. Guitar and banjo trade 4-bar phrases\n5. Banjo takes over — increasingly fast and complex\n6. Climax — full speed, both instruments together\n7. Final phrase — held note\n\n## Banjo Entrance Melody\n```\nD ───0───0──────│──0───0─────│──0───0─────│\nB ─0──0────0───│0───0───0───│0───0───0──│\nG ───────────0─│───────0───0│───────0───0│\nD ─────────────│────────────│────────────│\ng ─0─0─0──0───│0─0─0──0───│0─0─0──0───│\n```\n\n## Key Techniques\n- **Double-thumbing:** Thumb plays TWO notes in a row (3rd then 5th, or 4th then 3rd)\n- **Gradual acceleration:** Start at 80 BPM, accelerate 5 BPM every 4 bars\n- **Dynamics:** Play quietly at first, build volume as you speed up\n\n## Practice Plan\n1. Learn the basic melody without tempo changes, 5 min at 80 BPM\n2. Practice accelerating smoothly (use the app metronome's tap tempo to check)\n3. Work on dynamics — play softly, then gradually louder\n4. Full run: 80 → 160 BPM over 2 minutes\n\n## Play-Along\nTarget: 70% accuracy at 100 BPM (the build-up is about expression, not perfect notes).\n\n## Cultural Note\n\"Dueling Banjos\" was composed by Arthur \"Guitar Boogie\" Smith in 1954. The \"Deliverance\" version became a #2 hit in 1973. Eric Weissberg played guitar; banjo was played by session musician (and overdubbed for actor Ronny Cox).",
+          "quiz": [
+            {"question": "What film made Dueling Banjos famous?", "answer": "Deliverance, 1972", "type": "text"},
+            {"question": "What technique is used to accelerate from 80 to 160 BPM?", "answer": "Gradual acceleration, 5 BPM every 4 bars", "type": "text"},
+            {"question": "Who composed the original piece in 1954?", "answer": "Arthur \"Guitar Boogie\" Smith", "type": "text"}
+          ],
+          "resources": [
+            {"title": "Dueling Banjos — Deliverance Scene", "url": "https://www.youtube.com/watch?v=example"},
+            {"title": "Arthur Smith — Feudin' Banjos (1954 original)", "url": "https://www.youtube.com/watch?v=example"}
+          ]
+        },
+        {
+          "id": "cumberland-gap",
+          "title": "Cumberland Gap",
+          "order": 5,
+          "est_minutes": 20,
+          "content_markdown": "# Cumberland Gap\n\nA classic bluegrass instrumental with a driving forward roll and distinctive high-position lick.\n\n**Tuning:** Open G (gDGBD)\n**Difficulty:** Intermediate\n**Tempo:** 120-140 BPM (learn at 90)\n\n## Main Theme\n```\nD ─────0──0─────│──0──────0───│────0──0─────│──0──────0───│\nB ───0────0──0─│────0─────0──│──0────0──0─│────0─────0──│\nG ─0───────0───│0───────0────│0───────0───│0───────0────│\nD ─────────────│─────────────│────────────│─────────────│\ng ─0─0─0──0───│0─0─0──0────│0─0─0──0───│0─0─0──0────│\n```\n\n## The Signature Lick (High Position)\n```\nD ───12──10────│──12──10──12│──10──────12│\nB ─────────12──│────────────│──────12────│\n```\nUp the neck at 10th-12th frets. This is the lick that makes the song recognizable.\n\n## Chord Structure\n```\n| G | G | G | G |\n| C | C | G | G |\n| D7| C | G | G |\n```\n\n## Practice Plan\n1. Main theme at 90 BPM, 5 min\n2. Signature lick slowly, 5 min at 60 BPM\n3. Connect theme → lick → theme, 5 min\n4. Full song with chord changes\n\n## Play-Along\nTarget: 75% accuracy at 90 BPM.\n\n## History\nTraditional Appalachian fiddle tune, adapted for banjo by Earl Scruggs. Featured on the \"Foggy Mountain Banjo\" album (1961).",
+          "quiz": [
+            {"question": "What frets is the signature lick played at?", "answer": "10th-12th frets", "type": "text"},
+            {"question": "What is the chord progression?", "answer": "G - C - D7 - G", "type": "text"}
+          ],
+          "resources": []
+        },
+        {
+          "id": "first-brek",
+          "title": "Your First Break — Improvising Over Chord Changes",
+          "order": 6,
+          "est_minutes": 20,
+          "content_markdown": "# Your First Break\n\nA \"break\" is a banjo solo — the moment where the band drops back and you take the lead. This lesson teaches you to construct your first break over chord changes.\n\n## What Makes a Good Break?\n1. **Follow the melody** — your break should hint at the song's tune\n2. **Use rolls you know** — forward, backward, alternating thumb, Foggy Mountain\n3. **Hit chord tones on strong beats** — in G, emphasize G, B, and D notes on beats 1 and 3\n4. **Leave space** — silence between phrases is musical\n\n## The Formula for Any Song\ni```\niBar 1-2: Forward roll on I chord (G)\niBar 3-4: Forward roll on IV chord (C)\niBar 5-6: Forward roll on I chord (G)\niBar 7:    Roll on V chord (D7)\niBar 8:    Forward roll on I chord (G), end on a strong note\ni```\ni\n## Adding Interest\n- **Measure 4:** Slide into the C chord (slide 2→4 on 4th string)\n- **Measure 7:** Hammer-on 0→1 on 2nd string over D7\n- **Measure 8:** End with a choke (strum and immediately mute)\ni\n## Practice: \"Worried Man Blues\"\niChord progression: | G | G | C | C | G | G | D7 | D7 | G ||\ni\nTask: Create a break using ONLY the forward roll, varying which strings the index and middle hit.\n\n## Extending the Formula\nOnce comfortable, substitute different rolls:\ni```\ni| Forward | Backward | Alt Thumb | Index Lead | Forward | ...\ni```\ni\n## Self-Recording\nUse the app's play-along feature without scoring — just record yourself. Listen back:\n- Is the timing even?\n- Can you hear the chord changes?\n- Does it sound musical?\n\n## Next Steps\n- Apply the formula to any song in your library\n- Try the metronome on beats 2 and4 only (simulates a bluegrass band)\n- Practice at jam speed (120+ BPM)\n- Record yourself and compare week-over-week",
+          "quiz": [
+            {"question": "What is a 'break' in bluegrass?", "answer": "A banjo solo where the band drops back", "type": "text"},
+            {"question": "What notes should you emphasize on strong beats in the key of G?", "answer": "G, B, D — the chord tones", "type": "text"},
+            {"question": "Name one way to add interest to a break.", "answer": "Slides", "type": "text", "accept": ["Slides", "Hammer-ons", "Chokes", "Roll variation"]}
+          ],
+          "resources": []
+        }
+      ]
+    }
+  ]
+}
