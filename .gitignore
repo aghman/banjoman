@@ -1,0 +1,5 @@
+.build/
+Package.resolved
+*.xcodeproj
+xcuserdata/
+DerivedData/
