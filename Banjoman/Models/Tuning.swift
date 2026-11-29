@@ -1,7 +1,7 @@
 import Foundation
 
 /// Standard 5-string banjo tunings.
-struct Tuning: Identifiable, Codable, Equatable {
+struct Tuning: Identifiable, Codable, Equatable, Hashable {
     var id: String { name }
     let name: String
     let strings: [BanjoString]
@@ -60,7 +60,7 @@ struct Tuning: Identifiable, Codable, Equatable {
 }
 
 /// A single string in a banjo tuning.
-struct BanjoString: Identifiable, Codable, Equatable {
+struct BanjoString: Identifiable, Codable, Equatable, Hashable {
     var id: Int { number }
     let number: Int        // 5=short drone, 4..1
     let note: String       // e.g. "G", "D"

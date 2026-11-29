@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banjoman — Design Document</title>
+<style>
+  :root {
+    --bg: #1E1E1E;
+    --panel: #2A2A2A;
+    --border: #3A3A3A;
+    --text: #E6E6E6;
+    --dim: #9A9A9A;
+    --wood: #8B5A2B;
+    --amber: #F5A623;
+    --green: #4CAF50;
+    --yellow: #FFC107;
+    --red: #F44336;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: "SF Mono", "Fira Code", monospace;
+  }
+  * { margin:0; padding:0; box-sizing: border-box }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--font);
+    line-height: 1.6; max-width: 900px; margin: 0 auto; padding: 40px 24px 80px;
+  }
+  h1 { font-size: 2.4em; font-weight: 800; margin-bottom: 4px; color: var(--amber) }
+  h1 span { color: var(--dim); font-weight: 400; font-size: 0.5em; display:block; margin-top:2px }
+  h2 { font-size: 1.5em; color: var(--wood); margin-top: 48px; margin-bottom:12px; padding-bottom:6px; border-bottom:2px solid var(--border) }
+  h3 { font-size: 1.15em; color: var(--amber); margin-top: 28px; margin-bottom:8px }
+  p, li { color: var(--dim); margin-bottom: 8px }
+  a { color: var(--amber) }
+  strong { color: var(--text) }
+  code { font-family: var(--mono); font-size:0.88em; background: var(--panel); padding:1px 5px; border-radius:3px }
+  pre { background: var(--panel); padding:16px; border-radius:8px; overflow-x:auto; margin:12px 0; font-size:0.82em; line-height:1.5;
+    border:1px solid var(--border) }
+  pre code { background:none; padding:0; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 }
+  th, td { text-align:left; padding:8px 12px; border:1px solid var(--border); font-size:0.9em }
+  th { background: var(--panel); color: var(--text); font-weight:600 }
+  td { color: var(--dim) }
+
+  /* Status badges */
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:0.75em; font-weight:600 }
+  .badge-done { background:#1B5E20; color:var(--green) }
+  .badge-todo { background:#3E2723; color:var(--amber) }
+
+  /* Architecture diagram */
+  .arch-diagram { position:relative; margin:24px 0 }
+  .arch-layer { margin-bottom:12px }
+  .arch-layer h4 { font-size:0.8em; color:var(--dim); margin-bottom:6px; text-transform:uppercase; letter-spacing:1px }
+  .arch-boxes { display:flex; gap:8px; flex-wrap:wrap }
+  .arch-box {
+    background: var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:10px 14px; flex:1 1 120px; min-width:100px; text-align:center; font-size:0.82em; color:var(--text)
+  }
+  .arch-box em { display:block; font-size:0.75em; color:var(--dim); margin-top:2px; font-style:normal }
+  .arch-box.active { border-color: var(--amber) }
+
+  /* Color swatches */
+  .swatch-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px }
+  .swatch { display:flex; align-items:center; gap:8px; font-size:0.85em }
+  .swatch-chip { width:24px; height:24px; border-radius:6px; border:1px solid var(--border) }
+  .swatch-label { color: var(--dim) }
+
+  /* Tuning table highlight */
+  .hz { font-family:var(--mono); font-size:0.85em; color:var(--amber) }
+
+  /* Flow chart */
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0; font-size:0.85em }
+  .flow-step { background:var(--panel); padding:6px 12px; border-radius:6px; color:var(--text); border:1px solid var(--border) }
+  .flow-arrow { color:var(--amber); font-weight:bold }
+
+  .callout { background:#2A2015; border-left:3px solid var(--amber); padding:12px 16px; margin:16px 0; border-radius:0 6px 6px 0; font-size:0.88em; color:var(--dim) }
+  .callout strong { color: var(--amber) }
+</style>
+</head>
+<body>
+
+<h1>Banjoman <span>Mac‑native banjo tuner &amp; learning app — Design Document</span></h1>
+
+<p>A SwiftUI app for <strong>banjo tuning, music playback, tablature rendering, and structured learning</strong> — built with MVVM + actors on macOS 14+. Dark‑themed, offline‑first, banjo‑focused.</p>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>1. Architecture Overview</h2>
+
+<p>The app uses a <strong>three‑layer MVVM + actors</strong> pattern. Views own zero logic beyond layout; ViewModels hold <code>@Observable</code> state on <code>@MainActor</code>; services run on background actors and communicate via async methods or GRDB's <code>ValueObservation</code>.</p>
+
+<div class="arch-diagram">
+  <div class="arch-layer">
+    <h4>Presentation (SwiftUI)</h4>
+    <div class="arch-boxes">
+      <div class="arch-box active">Dashboard View</div>
+      <div class="arch-box active">Tuner View</div>
+      <div class="arch-box active">Playback Controls</div>
+      <div class="arch-box">Library View</div>
+      <div class="arch-box">Lessons Hub</div>
+      <div class="arch-box">Metronome</div>
+    </div>
+  </div>
+  <div class="arch-layer">
+    <h4>ViewModels (@MainActor, @Observable)</h4>
+    <div class="arch-boxes">
+      <div class="arch-box active">Tuner<em>Beethoven YIN, auto‑detect</em></div>
+      <div class="arch-box active">Playback<em>AVMIDIPlayer + SoundFont</em></div>
+      <div class="arch-box">Library<em>GRDB ValueObservation</em></div>
+      <div class="arch-box">Learning<em>Progress state machine</em></div>
+    </div>
+  </div>
+  <div class="arch-layer">
+    <h4>Services (background actors)</h4>
+    <div class="arch-boxes">
+      <div class="arch-box active">PitchEngine<em>Beethoven + AVAudioEngine</em></div>
+      <div class="arch-box active">AVMIDIPlayer<em>CoreAudio sound bank</em></div>
+      <div class="arch-box">ImportService<em>TEF/XML/GP/MIDI parsers</em></div>
+      <div class="arch-box">PlayAlong<em>Mic → pitch → score</em></div>
+      <div class="arch-box">GRDB<em>SQLite + FTS5</em></div>
+    </div>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>Rule:</strong> ViewModels never touch AVAudioEngine or GRDB directly — they call async actor methods. The only exception is GRDB's <code>ValueObservation</code>, which is designed to deliver values on <code>@MainActor</code>.
+</div>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>2. Color Scheme &amp; Design Tokens</h2>
+
+<div class="swatch-row">
+  <div class="swatch"><div class="swatch-chip" style="background:#8B5A2B"></div><span class="swatch-label">Wood <code>#8B5A2B</code> — sidebar, headers</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#F5A623"></div><span class="swatch-label">Amber <code>#F5A623</code> — active, accent, in‑tune pulse</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#1E1E1E; border-color:#444"></div><span class="swatch-label">BG <code>#1E1E1E</code> — main canvas</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#2A2A2A; border-color:#444"></div><span class="swatch-label">Panel <code>#2A2A2A</code> — cards, sheets</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#4CAF50"></div><span class="swatch-label">In‑tune <code>#4CAF50</code> — ±5¢ green</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#FFC107"></div><span class="swatch-label">Near <code>#FFC107</code> — ±15¢ yellow</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#F44336"></div><span class="swatch-label">Out <code>#F44336</code> — &gt;±15¢ red</span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#E6E6E6; border-color:#444"></div><span class="swatch-label">Text <code>#E6E6E6</code></span></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#9A9A9A; border-color:#444"></div><span class="swatch-label">Dim <code>#9A9A9A</code></span></div>
+</div>
+
+<p>Dark mode <strong>always</strong>. App forces <code>.preferredColorScheme(.dark)</code>. Sidebar has a wood‑tinted background overlay.</p>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>3. Module Breakdown</h2>
+
+<h3>3.1 App Shell <span class="badge badge-done">BUILT</span></h3>
+<p><code>BanjomanApp.swift</code> — the root. A <code>NavigationSplitView</code> with a <strong>200pt wood‑tinted sidebar</strong> and detail pane. Five modules navigated via <code>Cmd+1</code> through <code>Cmd+5</code>.</p>
+<pre><code>Sidebar:  Dashboard  |  Tuner  |  Library  |  Lessons  |  Metronome
+Detail:  switches via @State selectedModule → @ViewBuilder</code></pre>
+
+<h3>3.2 Tuner <span class="badge badge-done">BUILT</span></h3>
+<p>Real‑time pitch detection using <strong>Beethoven</strong> (YIN estimator, 44100 Hz, 2048‑sample buffer). The microphone feeds AVAudioEngine → Beethoven → <code>TunerViewModel</code> (<code>@MainActor</code>).</p>
+<table>
+  <tr><th>Feature</th><th>Detail</th></tr>
+  <tr><td>Presets</td><td>Open G, Double C, Sawmill, Open D</td></tr>
+  <tr><td>Auto‑detect</td><td>Nearest string within ±600¢</td></tr>
+  <tr><td>Manual lock</td><td>Picker forces detection to a single string</td></tr>
+  <tr><td>Concert A4</td><td>Slider 415–466 Hz, adjusts all target frequencies</td></tr>
+  <tr><td>Visual</td><td>5 columns (5th→1st): label, target note, cents needle, green/yellow/red zones</td></tr>
+  <tr><td>Needle</td><td>Maps -50…+50¢ across 200pt track; smooth 80ms animation</td></tr>
+</table>
+
+<div class="callout">
+  <strong>Risk:</strong> Beethoven latency not yet benchmarked against &lt;10ms NFR. Fallback: raw AVAudioEngine tap + custom YIN (~300 lines).
+</div>
+
+<h3>3.3 Music Playback <span class="badge badge-done">BUILT</span></h3>
+<p>MIDI playback via <code>AVMIDIPlayer</code> + GeneralUser GS SoundFont. State machine: <code>idle → stopped → playing ↔ paused</code>.</p>
+<table>
+  <tr><th>Control</th><th>Implementation</th></tr>
+  <tr><td>Play/Pause/Stop</td><td><code>togglePlayPause()</code> — Space key shortcut</td></tr>
+  <tr><td>Tempo</td><td>0.5–2.0× via <code>AVMIDIPlayer.rate</code></td></tr>
+  <tr><td>Seek</td><td>Drag progress bar → <code>seek(to:bounds‑clamped)</code></td></tr>
+  <tr><td>Loop</td><td>Set range; 0.1s timer checks boundary, seeks back</td></tr>
+  <tr><td>State</td><td><code>PlaybackState</code> enum with associated position + duration</td></tr>
+</table>
+<p>SoundFont (<code>GeneralUser GS.sf2</code>) is <strong>not yet bundled</strong> — placeholder code looks for it in Resources.</p>
+
+<h4>Track Model</h4>
+<pre><code>struct Track: Identifiable, Codable {
+    var id: Int64?
+    let title: String
+    let artist: String?
+    let tuning: String?           // "Open G", "Double C"
+    let difficulty: Int?          // 1–5
+    let filePath: String           // relative to app sandbox Documents/
+    let fileType: FileType         // .tef, .musicxml, .gp5, .gpx, .mid
+    let tags: [String]
+    let importedAt: Date
+    let lastPlayedAt: Date?
+}</code></pre>
+
+<!-- ════════════════════════════════════════════════ -->
+
+<h2>4. Navigation Map</h2>
+<pre style="font-size:0.78em; line-height:1.7"><code>Sidebar (200pt, persistent)
+│
+├── Dashboard  ──→ Quick Tune → TunerView (auto‑switch tab)
+│               ──→ Recent imports → LibraryView
+│               ──→ Continue Learning → LessonDetailView
+│               ──→ Streak widget → ProgressView
+│
+├── Tune       ──→ TunerView (per‑string pitch, auto‑detect)
+│               ──→ Ref tone button (sine, mutes mic 2s)
+│               ──→ Custom tuning editor (sheet)
+│
+├── Library    ──→ LibraryView (table + preview + import)
+│               ──→ Import sheet (drag‑drop .tef/.musicxml/.gp5/.mid)
+│               ──→ Track preview (mini tab + playback)
+│               ──→ Double‑click → full player with tab
+│
+├── Lessons    ──→ LessonsHubView (3 sub‑tabs)
+│   │           ├── Lessons → ModuleBrowser → LessonList → LessonDetail → PlayAlong
+│   │           ├── Practice Log → table + add entry modal
+│   │           └── Progress → charts (accuracy, tempo, hours)
+│
+└── Metronome  ──→ MetronomeView (tap tempo, subdivisions)</code></pre>
+
+<table>
+  <tr><th>Shortcut</th><th>Target</th></tr>
+  <tr><td><code>Cmd+1</code></td><td>Dashboard</td></tr>
+  <tr><td><code>Cmd+2</code></td><td>Tuner</td></tr>
+  <tr><td><code>Cmd+3</code></td><td>Library</td></tr>
+  <tr><td><code>Cmd+4</code></td><td>Lessons</td></tr>
+  <tr><td><code>Cmd+5</code></td><td>Metronome</td></tr>
+  <tr><td><code>Space</code></td><td>Play/Pause (in player)</td></tr>
+</table>
+
+<!-- ════════════════════════════════════════════════ -->
+
+<h2>5. Data Architecture</h2>
+
+<h3>5.1 GRDB Schema</h3>
+<p><strong>GRDB.swift 7.x</strong> (MIT) — SQLite with Codable records, reactive <code>ValueObservation</code>, migrations, and FTS5 full‑text search. All local; no cloud sync in v1.</p>
+
+<table>
+  <tr><th>Table</th><th>Purpose</th><th>Key columns</th></tr>
+  <tr><td><code>songs</code></td><td>Imported music library</td><td>title, artist, tuning, difficulty, file_path, file_format, tags (JSON), imported_at</td></tr>
+  <tr><td><code>lessons</code></td><td>Structured lesson content</td><td>title, module (rudiments/rolls/chords/songs), sort_order, content_markdown, quiz_JSON, est_minutes</td></tr>
+  <tr><td><code>exercices</code></td><td>Exercises per lesson</td><td>lesson_id, title, category (tab/ear_training/…), tab_musicxml</td></tr>
+  <tr><td><code>user_progress</code></td><td>Student progress tracking</td><td>exercise_id, lesson_id, completed, best_accurracy, best_tempo, completed_at</td></tr>
+  <tr><td><code>practise_sessions</code></td><td>Practice log headers</td><td>date, duration_seconds, notes</td></tr>
+  <tr><td><code>practise_entries</code></td><td>Individual practice items</td><td>session_id, song_id, exercise_id, accurracy, tempo, duration</td></tr>
+</table>
+
+<h3>5.2 Seeding Strategy</h3>
+<p>First launch: <code>LearningViewModel</code> checks <code>lessons</code> count. If 0, reads <code>Resources/seed_data.json</code> — <strong>22 lessons, 67 quiz questions, 4 modules</strong> — and inserts via GRDB bulk insert. Modules unlock sequentially: Rudiments → Rolls → Chords → Songs, each gated at ≥80% completion.</p>
+
+<h3>5.3 Reactivity Flow</h3>
+<div class="flow">
+  <span class="flow-step">GRDB table</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">ValueObservation</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">@MainActor emit</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">@Observable VM</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">SwiftUI redraw</span>
+</div>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>6. Learning Content Pipeline</h2>
+
+<h3>6.1 Four Progressive Modules</h3>
+<table>
+  <tr><th>#</th><th>Module</th><th>Lessons</th><th>~Time</th><th>Gated by</th></tr>
+  <tr><td>1</td><td><strong>Rudiments</strong></td><td>Parts, Holding, Tablature, Tuning, First Picks</td><td>45 min</td><td>—</td></tr>
+  <tr><td>2</td><td><strong>Rolls</strong></td><td>Forward vars, Backward, Alt Thumb, Index‑Lead, Combos, Speed</td><td>75 min</td><td>Rudiments ≥80%</td></tr>
+  <tr><td>3</td><td><strong>Chords</strong></td><td>Open G family, Barre, Minor/7th, Up‑neck, Chord Melody</td><td>60 min</td><td>Rolls ≥80%</td></tr>
+  <tr><td>4</td><td><strong>Songs</strong></td><td>Cripple Creek, Foggy Mountain, Jed Clampett, Dueling Banjos, Cumberland Gap, First Break</td><td>120 min</td><td>Chords ≥80%</td></tr>
+</table>
+
+<h3>6.2 Lesson Lifecycle (State Machine)</h3>
+<div class="flow">
+  <span class="flow-step">Locked</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Unlocked <em>(parent completed)</em></span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">In‑Progress <em>(opened)</em></span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Completed <em>(quiz ≥80% + play‑along met)</em></span>
+</div>
+
+<h3>6.3 Play‑Along Scoring Flow</h3>
+<div class="flow">
+  <span class="flow-step">User taps "Start"</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">AVMIDIPlayer plays expected MIDI</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">AVAudioEngine mic → pitch (YIN)</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Compare onset/window → score per note</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Emit accuracy % to @MainActor</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Save best to GRDB</span>
+</div>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>7. Import Pipeline (Not Yet Built)</h2>
+<p>Multi‑format file import into the music library:</p>
+<div class="flow">
+  <span class="flow-step">User drags file → ImportSheet</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Copy to sandbox Documents/</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">Detect format (extension)</span>
+  <span class="flow-arrow">→</span>
+  <span class="flow-step">ImportService.import(url:format:)</span>
+</div>
+<table>
+  <tr><th>Format</th><th>Parser</th><th>Risk</th></tr>
+  <tr><td><code>.tef</code></td><td>Custom binary parser (TabEdit)</td><td><span style="color:var(--red)">High</span> — undocumented format</td></tr>
+  <tr><td><code>.musicxml</code></td><td>XMLParser (Foundation SAX)</td><td>Low — well‑documented schema</td></tr>
+  <tr><td><code>.gp5/.gpx</code></td><td>Custom parser (Guitar Pro)</td><td>Medium — documented by TuxGuitar</td></tr>
+  <tr><td><code>.mid</code></td><td>MusicSequence (CoreAudio)</td><td>Low — built‑in</td></tr>
+</table>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>8. Tech Stack</h2>
+
+<table>
+  <tr><th>Component</th><th>Choice</th><th>Notes</th></tr>
+  <tr><td>Language</td><td>Swift 5.9+</td><td>macOS native, Apple Silicon</td></tr>
+  <tr><td>UI</td><td>SwiftUI</td><td>macOS 14+, @Observable, NavigationSplitView</td></tr>
+  <tr><td>Architecture</td><td>MVVM + actors</td><td>@MainActor views, async actor services</td></tr>
+  <tr><td>Pitch detection</td><td>Beethoven 4.x (MIT)</td><td>YIN estimator, 44100 Hz, 2048‑sample buffer</td></tr>
+  <tr><td>Database</td><td>GRDB.swift 7.x (MIT)</td><td>SQLite, Codable, ValueObservation, FTS5</td></tr>
+  <tr><td>MIDI playback</td><td>AVMIDIPlayer + MusicSequence</td><td>CoreAudio, zero external deps</td></tr>
+  <tr><td>SoundFont</td><td>GeneralUser GS</td><td>~30MB .sf2 bundled in app</td></tr>
+  <tr><td>Tab rendering</td><td>AudioKit/Tablature (MIT)</td><td>SwiftUI‑native, banjo preset, live scroll</td></tr>
+  <tr><td>Mic audio</td><td>AVAudioEngine</td><td>Built‑in, zero deps</td></tr>
+  <tr><td>Metronome</td><td>AVAudioPlayerNode</td><td>Sample‑accurate scheduling</td></tr>
+  <tr><td>Charts</td><td>Swift Charts</td><td>Accuracy trends, tempo milestones</td></tr>
+</table>
+
+<h3>Package Dependencies</h3>
+<pre><code>// Package.swift
+dependencies: [
+    .package(ur: "https://github.com/vadymarkov/Beethoven", from: "4.0.0"),
+    .package(ur: "https://github.com/groue/GRDB.swift",       from: "7.0.0"),
+    // To add:
+    // .package(ur: "https://github.com/AudioKit/Tablature", from: "1.0.0"),
+]</code></pre>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>9. Tuning Reference</h2>
+
+<table>
+  <tr><th>Tuning</th><th>5th</th><th>4th</th><th>3rd</th><th>2nd</th><th>1st</th></tr>
+  <tr>
+    <td><strong>Open G</strong></td>
+    <td><span class="hz">G4 392.0</span></td>
+    <td><span class="hz">D3 146.8</span></td>
+    <td><span class="hz">G3 196.0</span></td>
+    <td><span class="hz">B3 246.9</span></td>
+    <td><span class="hz">D4 293.7</span></td>
+  </tr>
+  <tr>
+    <td><strong>Double C</strong></td>
+    <td><span class="hz">G4 392.0</span></td>
+    <td><span class="hz">C3 130.8</span></td>
+    <td><span class="hz">G3 196.0</span></td>
+    <td><span class="hz">C4 261.6</span></td>
+    <td><span class="hz">D4 293.7</span></td>
+  </tr>
+  <tr>
+    <td><strong>Sawmill</strong></td>
+    <td><span class="hz">G4 392.0</span></td>
+    <td><span class="hz">D3 146.8</span></td>
+    <td><span class="hz">G3 196.0</span></td>
+    <td><span class="hz">C4 261.6</span></td>
+    <td><span class="hz">D4 293.7</span></td>
+  </tr>
+  <tr>
+    <td><strong>Open D</strong></td>
+    <td><span class="hz">F♯4 370.0</span></td>
+    <td><span class="hz">D3 146.8</span></td>
+    <td><span class="hz">F♯3 185.0</span></td>
+    <td><span class="hz">A3 220.0</span></td>
+    <td><span class="hz">D4 293.7</span></td>
+  </tr>
+</table>
+<p>All frequencies at A4=440 Hz. Concert pitch slider adjusts all targets via <code>BanjoString.adjustedFrequency(a4:)</code>.</p>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>10. Implementation Status</h2>
+
+<table>
+  <tr><th>Component</th><th>Status</th><th>Notes</th></tr>
+  <tr><td>App shell + sidebar</td><td><span class="badge badge-done">DONE</span></td><td>NavigationSplitView, 5 modules, keyboard shortcuts</td></tr>
+  <tr><td>TunerViewModel</td><td><span class="badge badge-done">DONE</span></td><td>Beethoven YIN, 4 presets, auto/manual, A4 adjustment</td></tr>
+  <tr><td>TunerView</td><td><span class="badge badge-done">DONE</span></td><td>Cents needle, color zones, string columns</td></tr>
+  <tr><td>PlaybackViewModel</td><td><span class="badge badge-done">DONE</span></td><td>AVMIDIPlayer, play/pause/stop, tempo, loop, seek</td></tr>
+  <tr><td>PlaybackControlsView</td><td><span class="badge badge-done">DONE</span></td><td>Transport, progress bar, tempo slider</td></tr>
+  <tr><td>GRDB schema + migrations</td><td><span class="badge badge-todo">TODO</span></td><td>Tables defined, not implemented</td></tr>
+  <tr><td>Seed data loading</td><td><span class="badge badge-todo">TODO</span></td><td>seed_data.json exists (22 lessons)</td></tr>
+  <tr><td>Music Library</td><td><span class="badge badge-todo">TODO</span></td><td>Import pipeline, browse, search, preview</td></tr>
+  <tr><td>Tab rendering</td><td><span class="badge badge-todo">TODO</span></td><td>AudioKit/Tablature integration</td></tr>
+  <tr><td>Fretboard + Chords</td><td><span class="badge badge-todo">TODO</span></td><td>Custom Canvas + Shapes</td></tr>
+  <tr><td>Lessons Hub (5+ views)</td><td><span class="badge badge-todo">TODO</span></td><td>GRDB‑backed, Swift Charts</td></tr>
+  <tr><td>Play‑along scoring</td><td><span class="badge badge-todo">TODO</span></td><td>Mic input + pitch comparison</td></tr>
+  <tr><td>Metronome</td><td><span class="badge badge-todo">TODO</span></td><td>AVAudioPlayerNode scheduled audio</td></tr>
+  <tr><td>SoundFont bundle</td><td><span class="badge badge-todo">TODO</span></td><td>GeneralUser GS.sf2 not yet added</td></tr>
+  <tr><td>Dashboard (real)</td><td><span class="badge badge-todo">TODO</span></td><td>Placeholder exists, needs GRDB queries</td></tr>
+</table>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>11. Risk Register</h2>
+
+<table>
+  <tr><th>#</th><th>Risk</th><th>Severity</th><th>Mitigation</th></tr>
+  <tr><td>1</td><td>Beethoven latency &gt;10ms</td><td style="color:var(--red)">High</td><td>Benchmark on device; fallback to raw AVAudioEngine + custom YIN (~300 lines)</td></tr>
+  <tr><td>2</td><td>TEF parser: undocumented binary</td><td style="color:var(--red)">High</td><td>Study TuxGuitar/MuseScore source; allocate buffer sprint</td></tr>
+  <tr><td>3</td><td>AudioKit/Tablature immature (3 commits)</td><td style="color:var(--yellow)">Medium</td><td>MIT license → fork if needed; surface area is small</td></tr>
+  <tr><td>4</td><td>SoundFont not bundled</td><td style="color:var(--yellow)">Medium</td><td>Download GeneralUser GS .sf2, place in Resources/, ~30MB</td></tr>
+  <tr><td>5</td><td>Play‑along scoring accuracy</td><td style="color:var(--yellow)">Medium</td><td>Prototype early; may need onset detection beyond simple YIN</td></tr>
+  <tr><td>6</td><td>Reference tone feedback loop</td><td>Low</td><td>Mute mic 2s while playing sine; test on devices</td></tr>
+</table>
+
+<!-- �═══════════════════════════════════════════════════ -->
+<h2>12. Recommended Build Order</h2>
+
+<ol style="color:var(--dim); padding-left:20px">
+  <li><strong style="color:var(--text)">GRDB + seed data</strong> — Schema migrations, seed_data.json loading, LearningViewModel stub</li>
+  <li><strong style="color:var(--text)">Lessons views</strong> — ModuleBrowser, LessonList, LessonDetail (reads from GRDB)</li>
+  <li><strong style="color:var(--text)">Music Library</strong> — Import pipeline (start with .mid since MusicSequence is built‑in), library views</li>
+  <li><strong style="color:var(--text)">Metronome</strong> — Standalone module, quick win</li>
+  <li><strong style="color:var(--text)">Play‑along scoring</strong> — MVP: mic → pitch → note comparison</li>
+  <li><strong style="color:var(--text)">Tab rendering</strong> — AudioKit/Tablature integration</li>
+  <li><strong style="color:var(--text)">Dashboard</strong> — Wire real GRDB queries into placeholder</li>
+  <li><strong style="color:var(--text)">Polish</strong> — SoundFont bundle, reference tone, accessibility, performance tuning</li>
+</ol>
+
+</body>
+</html>

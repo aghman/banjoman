@@ -20,7 +20,7 @@ struct PlaybackControlsView: View {
         .padding(16)
         .background(Color(hex: "2A2A2A"))
         .cornerRadius(12)
-        .onApear {
+        .onAppear {
             viewModel.loadSoundFont()
         }
     }
@@ -75,7 +75,8 @@ struct PlaybackControlsView: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onEnded { value in
-                            guard let dur = viewModel.duration else { return }
+                            let dur = duration
+                            guard dur > 0 else { return }
                             let ratio = value.location.x / geo.size.width
                             viewModel.seek(to: ratio * dur)
                         }
@@ -185,7 +186,7 @@ struct PlaybackControlsView: View {
 
     private var duration: TimeInterval {
         switch viewModel.state {
-        case .playing(let _, let dur), .paused(let _, let dur): return dur
+        case .playing(_, let dur), .paused(_, let dur): return dur
         default: return 0
         }
     }

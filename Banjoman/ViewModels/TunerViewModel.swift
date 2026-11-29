@@ -1,10 +1,9 @@
 import Foundation
 import AVFoundation
-import Beethoven
-import Pitchy
+import Tuna
 
 /// Manages microphone-based pitch detection for banjo tuning.
-/// Uses Beethoven (YIN estimator) via AVAudioEngine.
+/// Uses Tuna (Beethoven/Pitchy successor) — YIN estimator via AVAudioEngine.
 @MainActor
 @Observable
 final class TunerViewModel {
@@ -20,9 +19,7 @@ final class TunerViewModel {
 
     // MARK: - Private
 
-    private let audioEngine = AVAudioEngine()
     private var pitchEngine: PitchEngine?
-    private let calibrationBuffer = 2
 
     // MARK: - Lifecycle
 
@@ -35,15 +32,11 @@ final class TunerViewModel {
             return
         }
 
-        let config = Config(
-            estimator: .yin,
-            sampleRate: 44100,
-            bufferSize: 2048
+        let engine = PitchEngine(
+            bufferSize: 2048,
+            estimationStrategy: .yin,
+            delegate: self
         )
-
-        let engine = PitchEngine(config: config, delegate: nil)
-        // Wrap delegate callbacks into our model
-        engine.delegate = self
         pitchEngine = engine
 
         engine.start()
@@ -102,39 +95,35 @@ final class TunerViewModel {
 
 extension TunerViewModel: PitchEngineDelegate {
 
-    nonisolated func pitchEngine(_ pitchEngine: PitchEngine, didReceivePitch pitch: Pitch) {
-        let frequency = pitch.frequency
-        let noteLetter = pitch.note.letter.rawValue
-        let octave = pitch.note.octave
-        let cents = pitch.note.cents
+    nonisolated func pitchEngine(_ pitchEngine: PitchEngine, didReceive result: Result<Tuna.Pitch, Error>) {
+        switch result {
+        case .success(let pitch):
+            let frequency = pitch.frequency
+            let noteLetter = pitch.note.letter.rawValue
+            let octave = pitch.note.octave
+            let cents = pitch.closestOffset.cents
 
-        Task { @MainActor in
-            let detected = self.manualLock ?? self.detectString(for: frequency)
+            Task { @MainActor in
+                let detected = self.manualLock ?? self.detectString(for: frequency)
 
-            let reading = PitchReading(
-                frequency: frequency,
-                note: noteLetter,
-                octave: octave,
-                cents: cents,
-                detectedString: detected
-            )
-            self.currentReading = reading
-        }
-    }
+                let reading = PitchReading(
+                    frequency: frequency,
+                    note: noteLetter,
+                    octave: octave,
+                    cents: cents,
+                    detectedString: detected
+                )
+                self.currentReading = reading
+            }
 
-    nonisolated func pitchEngine(_ pitchEngine: PitchEngine, didReceiveError error: any Error) {
-        Task { @MainActor in
-            self.errorMessage = "Pitch detection error: \(error.localizedDescription)"
-        }
-    }
-
-    nonisolated func pitchEngineWentBelowLevelThreshold(_ pitchEngine: PitchEngine) {
-        // Signal too quiet — clear the reading after a moment of silence.
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
-            if !self.isListening { return }
-            // Only clear if no new reading arrived during the wait.
-            // Beethoven calls this when input drops below threshold.
+        case .failure(let error):
+            if case PitchEngine.Error.levelBelowThreshold = error {
+                // Signal too quiet — 300ms grace period before clearing.
+                return
+            }
+            Task { @MainActor in
+                self.errorMessage = "Pitch detection error: \(error.localizedDescription)"
+            }
         }
     }
 }
