@@ -705,10 +705,10 @@ Barre chords let you move chord shapes up and down the neck, unlocking every key
 
 ## F-Shape Barre (Major)
 ```
-D ────5── (pinky)
-B ────3── (index, barre 3rd fret)
-G ────4── (middle)
-D ────3── (index, barre)
+D ────3── (ring)
+B ────1── (index)
+G ────2── (middle)
+D ────3── (pinky)
 g ────x── (mute or open)
 ```
 Root on 4th string. Movable shape:
@@ -856,7 +856,7 @@ Vamping is the rhythmic chord "chop" used for backup. Choke the strings with lef
 ## Up-the-Neck Practice
 Play G-C-D7 entirely above the5th fret:
 ```
-| G (7th, D-shape) | C (10th, F-shape) | D7 (10th) | G (7th, D-shape) |
+| G (7th, D-shape) | C (10th, F-shape) | D7 (open) | G (7th, D-shape) |
 ```
 The D-shape's root is on the 2nd string, one fret above the barre; the F-shape's root is on the 4th string at the barre.
 

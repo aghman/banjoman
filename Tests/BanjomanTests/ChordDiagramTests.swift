@@ -340,8 +340,15 @@ final class ChordDiagramTests: XCTestCase {
     }
 
     func testBarreCapsuleSpansItsStringsAtItsFret() throws {
-        let f = ChordCatalog.named("F-Shape Barre")!
-        let layout = ChordDiagramLayout(diagram: f)
+        // A shape with a middle-string barre, independent of the catalogue:
+        // ban-3pc.4 corrected the F-shape grid to the non-barre F position, so
+        // this geometry is pinned on a diagram built for it.
+        let barred = try XCTUnwrap(ChordDiagram(
+            key: "barre-test", title: "Barre test",
+            positions: [.fret(5, finger: 4), .fret(3, finger: 1),
+                        .fret(4, finger: 2), .fret(3, finger: 1), .muted],
+            barres: [ChordBarre(fret: 3, strings: 2...4, finger: 1)]))
+        let layout = ChordDiagramLayout(diagram: barred)
         XCTAssertEqual(layout.barreRects.count, 1)
         let barre = try XCTUnwrap(layout.barreRects.first)
         // Strings 2…4 at fret 3 → x from 0.25−0.10 to 0.75+0.10; row centre 0.60.
@@ -354,12 +361,12 @@ final class ChordDiagramTests: XCTestCase {
     }
 
     func testMovedBarreShapeShiftsEveryPosition() throws {
-        // "Movable shape: 5th fret = G" — the F-shape from fret 3 up two.
-        let f = ChordCatalog.named("F-Shape Barre")!
-        let atG = try XCTUnwrap(f.shifted(by: 2))
-        XCTAssertEqual(atG.gridFrets, frets([7, 5, 6, 5, nil]))
-        XCTAssertEqual(atG.barres.first?.fret, 5)
-        XCTAssertEqual(atG.startFret, 3)
+        // The D-shape from fret 2 up two: strings 1–4 move 2, the drone stays.
+        let dShape = ChordCatalog.named("D-Shape Barre")!
+        let atF = try XCTUnwrap(dShape.shifted(by: 2))
+        XCTAssertEqual(atF.gridFrets, frets([4, 5, 4, 6, nil]))
+        XCTAssertEqual(atF.barres.first?.fret, 4)
+        XCTAssertEqual(atF.startFret, 3)
 
         // A shape with a fretted drone cannot descend below its peg.
         let d = ChordCatalog.named("d-5th-fret-barre")!
@@ -589,8 +596,13 @@ final class ChordDiagramTests: XCTestCase {
         XCTAssertEqual(capsule.rect.minX, 0, accuracy: 1e-9)
         XCTAssertEqual(capsule.rect.maxX, 1, accuracy: 1e-9)
         // A capsule that does not touch an outer string keeps its overhang.
-        let f = ChordDiagramLayout(diagram: ChordCatalog.named("f-shape-barre")!)
-        let inner = try XCTUnwrap(f.barreRects.first)
+        let innerDiagram = try XCTUnwrap(ChordDiagram(
+            key: "barre-test", title: "Barre test",
+            positions: [.fret(5, finger: 4), .fret(3, finger: 1),
+                        .fret(4, finger: 2), .fret(3, finger: 1), .muted],
+            barres: [ChordBarre(fret: 3, strings: 2...4, finger: 1)]))
+        let innerLayout = ChordDiagramLayout(diagram: innerDiagram)
+        let inner = try XCTUnwrap(innerLayout.barreRects.first)
         XCTAssertEqual(inner.rect.minX, 0.15, accuracy: 1e-9)
         XCTAssertEqual(inner.rect.maxX, 0.85, accuracy: 1e-9)
     }

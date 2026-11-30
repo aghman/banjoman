@@ -6,13 +6,12 @@ import Foundation
 /// lesson prints (same frets, same finger annotations), so the acceptance bar
 /// — "all chords referenced by seeded lessons render correctly" — means every
 /// grid found in `seed_data.json` resolves to a named diagram that draws
-/// exactly that grid. Two entries (the barre shapes) additionally carry barre
-/// capsules the ASCII grid cannot express.
+/// exactly that grid. Several entries (the movable barre shapes) additionally
+/// carry barre capsules the ASCII grid cannot express.
 ///
-/// Where a lesson prints a physically impossible position — the D-shape barre
-/// marks the drone at fret 2, but the 5th string has no frets 1–4 — the
-/// diagram renders it muted (`ChordGridParser` normalisation), which is how
-/// the shape is actually fingered. The seed text is content-owned (ban-ex1).
+/// A physically impossible position — the D-shape barre once marked the drone
+/// at fret 2 — is now a mute marker in the seed (ban-3pc.4); `ChordGridParser`
+/// still normalises any grid that prints one.
 enum ChordCatalog {
 
     /// One catalogue entry with its lookup aliases.
@@ -50,10 +49,13 @@ enum ChordCatalog {
 
         Entry(diagram: ChordDiagram(
             key: "f-shape-barre", title: "F-Shape Barre (Major)",
-            positions: [position(5, finger: 4), position(3, finger: 1),
-                        position(4, finger: 2), position(3, finger: 1), .muted],
-            barres: [ChordBarre(fret: 3, strings: 2...4, finger: 1)],
+            positions: [position(3, finger: 3), position(1, finger: 1),
+                        position(2, finger: 2), position(3, finger: 4), .muted],
             movable: true)!,
+            // The printed grid is the F-position major shape (F A C F), rooted
+            // on the 4th string; the old [5,3,4,3] grid sounded G7, not F
+            // (content bug ban-3pc.4). No single-fret barre exists in this
+            // fingering, so the entry carries no capsule.
             aliases: ["F-Shape Barre", "F Shape Barre", "F-Shape Barre (Major)",
                       "F", "A", "Bb", "Root on 4th"]),
 
@@ -63,8 +65,8 @@ enum ChordCatalog {
                         position(2, finger: 1), position(4, finger: 4), .muted],
             barres: [ChordBarre(fret: 2, strings: 1...3, finger: 1)],
             movable: true)!,
-            // Seed prints `g ─2──`; the drone has no frets 1–4, so the shape
-            // renders with the drone muted — same finger the lesson names.
+            // The seed prints `g ─x──`: the drone has no frets 1–4, so the
+            // shape never frets it (ban-3pc.4 replaced the old `g ─2──`).
             aliases: ["D-Shape Barre", "D Shape Barre", "D-Shape Barre (Major)",
                       "Root on 2nd"]),
 

@@ -136,7 +136,16 @@ final class SeedChordNamingTests: XCTestCase {
                       "the drone line must print the mute marker, not fret 2")
 
         // The D-shape root is on the 2nd string one fret above the barre:
-        // barre 2 = D, barre 7 = G (not the old E/F#/G/B list).
+        // barre 2 = D, barre 7 = G (not the old E/F#/G/B list). The derived
+        // pitches below are the guard; the prose checks catch wording drift.
+        let base = try diagram(dShape)
+        for (fret, note) in [(2, "D"), (4, "E"), (5, "F"), (7, "G"), (9, "A")] {
+            let moved = try XCTUnwrap(base.shifted(by: fret - 2))
+            let root = try XCTUnwrap(moved.soundingNotes().first { $0.string == 2 })
+            let expected = try XCTUnwrap(pitchClass(note))
+            XCTAssertEqual(root.midi % 12, expected,
+                           "D-shape at barre \(fret) should sound \(note) on string 2")
+        }
         XCTAssertTrue(text.contains("- 2nd fret = D"))
         XCTAssertTrue(text.contains("- 7th fret = G"))
         XCTAssertFalse(text.contains("- 2nd fret = E"))
@@ -150,15 +159,24 @@ final class SeedChordNamingTests: XCTestCase {
     func testUpTheNeckPracticeChartNamesMatchTheirFrets() throws {
         let text = try markdown("chords", "up-the-neck-chords")
         let entries = try practiceEntries(in: text)
-        XCTAssertEqual(entries.count, 3, "G, C and G name a movable shape; D7 names none")
-        XCTAssertTrue(text.contains("D7 (10th)"), "the bare D7 cell still belongs to the chart")
+        XCTAssertEqual(entries.count, 3, "G, C and G name a movable shape; D7 is open")
+        XCTAssertTrue(text.contains("D7 (open)"), "the chart's D7 is the open shape")
 
         for entry in entries {
             let key = entry.shape == "D-shape" ? "d-shape-barre" : "f-shape-barre"
             let base = try XCTUnwrap(ChordCatalog.named(key))
-            let baseFret = try XCTUnwrap(base.frettedValues.min())
+            // The chart numbers the shape's position: the D-shape's barre
+            // (1st string) and the F-shape's barre/root (4th string).
+            let positionString = entry.shape == "D-shape" ? 1 : 4
+            let baseFret = try XCTUnwrap(base.fret(for: positionString))
             let moved = try XCTUnwrap(base.shifted(by: entry.fret - baseFret),
                                       "\(entry.shape) at fret \(entry.fret) leaves the neck")
+            // The whole sounded triad, not just the root string: a shape that
+            // sounds a dominant seventh must not pass as a major chord.
+            let named = try XCTUnwrap(ChordCatalog.named(entry.chord))
+            XCTAssertTrue(moved.corePitchClasses().isSuperset(of: named.pitchClasses()),
+                          "| \(entry.chord) (\(entry.fret)th, \(entry.shape)) | sounds "
+                          + "\(moved.corePitchClasses())")
             // D-shape: root on the 2nd string. F-shape: root on the 4th.
             let rootString = entry.shape == "D-shape" ? 2 : 4
             let root = try XCTUnwrap(moved.soundingNotes().first { $0.string == rootString },
@@ -170,6 +188,25 @@ final class SeedChordNamingTests: XCTestCase {
 
         XCTAssertFalse(text.contains("12th, D-shape"), "12th D-shape sounds C, not G")
         XCTAssertFalse(text.contains("17th, F-shape"), "17th F-shape sounds G, not C")
+    }
+
+    /// The old F-shape grid sounded G7, not F major; the corrected F-position
+    /// grid sounds F A C and moves to G at the 5th and C at the 10th.
+    func testFShapeGridIsAMajorShapeAndMovesCorrectly() throws {
+        let text = try markdown("chords", "bare-chords")
+        let grids = ChordGridParser.grids(in: text)
+        XCTAssertEqual(grids.count, 2)
+
+        let f = try diagram(grids[0])
+        XCTAssertEqual(f.gridFrets, [3, 1, 2, 3, nil], "F position: 3-1-2-3, drone muted")
+        XCTAssertEqual(f.corePitchClasses(), [5, 9, 0], "F A C — F major, not G7")
+        XCTAssertEqual(ChordCatalog.diagram(matching: grids[0])?.key, "f-shape-barre",
+                       "the catalogue mirrors the printed grid")
+
+        let atG = try XCTUnwrap(f.shifted(by: 2))
+        XCTAssertEqual(atG.corePitchClasses(), [7, 11, 2], "5th fret: G B D — G major")
+        let atC = try XCTUnwrap(f.shifted(by: 7))
+        XCTAssertEqual(atC.corePitchClasses(), [0, 4, 7], "10th fret: C E G — C major")
     }
 
     /// The quiz asked the same wrong facts; its answers follow the content.

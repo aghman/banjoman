@@ -36,8 +36,8 @@ struct ChordBarre: Equatable, Hashable, Sendable {
 /// Physical rule inherited from `TablatureDocument` (ban-3pc.1): the 5th
 /// (drone) string has no frets 1–4 — its peg sits at the 5th-fret position.
 /// A diagram that would fret the drone there cannot exist on the instrument,
-/// so `init` rejects it; `ChordGridParser` normalises such printed values to
-/// muted before building (see the D-shape barre lesson).
+/// so `init` rejects it; `ChordGridParser` normalises any such printed value to
+/// muted before building (the D-shape lesson used to print one — ban-3pc.4).
 struct ChordDiagram: Identifiable, Equatable, Hashable, Sendable {
 
     /// Stable lookup key (`"G"`, `"d7"`, `"f-shape-barre"`).
