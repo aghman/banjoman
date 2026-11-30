@@ -68,6 +68,9 @@ final class LearningViewModel {
     /// one owned model and the tab's observations survive tab switches.
     let practiceLog: PracticeLogViewModel
 
+    /// The Progress tab's model (ban-02f.5), composed for the same reason.
+    let progress: ProgressViewModel
+
     /// Selected hub tab. Lives here rather than in the view so module switches
     /// keep the learner where they were.
     private(set) var tab: HubTab = .lessons
@@ -121,6 +124,7 @@ final class LearningViewModel {
         lessonsQuery = ObservableQuery([])
         progressQuery = ObservableQuery([])
         practiceLog = PracticeLogViewModel(database: database)
+        progress = ProgressViewModel(database: database, stages: stages)
 
         guard let database else {
             errorMessage = Self.unavailableMessage
@@ -535,6 +539,7 @@ final class LearningViewModel {
         lessonsQuery.stop()
         progressQuery.stop()
         practiceLog.stopObserving()
+        progress.stopObserving()
     }
 }
 

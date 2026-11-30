@@ -3,9 +3,9 @@ import SwiftUI
 /// Lessons hub shell (ban-02f.1): the three tabs described in UI_WIREFRAMES.md §4
 /// — Lessons, Practice Log, Progress — over the module browser.
 ///
-/// Only the Lessons tab is this bead's feature; the other two render clearly
-/// labelled placeholders owned by ban-02f.4 (practice log) and ban-02f.5 (Swift
-/// Charts progress) so the hub ships as one navigable screen.
+/// The Lessons tab is ban-02f.1's feature; the Practice Log tab ships the
+/// editor (ban-02f.4) and the Progress tab the Swift Charts views (ban-02f.5),
+/// so the hub is one navigable screen.
 ///
 /// The view stores nothing: `model` is app-owned (`BanjomanApp`) so tab
 /// selection and module selection survive switching to another sidebar module,
@@ -124,7 +124,7 @@ struct LessonsHubView: View {
         case .practiceLog:
             PracticeLogView(model: model.practiceLog)
         case .progress:
-            LearningProgressPendingView()
+            LearningProgressView(model: model.progress)
         }
     }
 
@@ -142,49 +142,6 @@ struct LessonsHubView: View {
         case .lessonDetail:
             LessonDetailView(model: model)
         }
-    }
-}
-
-// MARK: - Tab placeholders (owned by other beads)
-
-/// Progress tab body, landable in ban-02f.5 (Swift Charts).
-struct LearningProgressPendingView: View {
-    var body: some View {
-        HubPlaceholderContent(
-            title: "Progress",
-            systemImage: "chart.xyaxis.line",
-            detail: "Accuracy trend, tempo milestones and weekly hours will appear here.",
-            bead: "ban-02f.5")
-    }
-}
-
-/// Shared empty-state for the two hub tabs this bead does not implement.
-private struct HubPlaceholderContent: View {
-    let title: String
-    let systemImage: String
-    let detail: String
-    let bead: String
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.system(size: 34))
-                .foregroundColor(Color(hex: "8B5A2B"))
-            Text(title)
-                .font(.title3.weight(.semibold))
-                .foregroundColor(Color(hex: "E6E6E6"))
-            Text(detail)
-                .font(.callout)
-                .foregroundColor(Color(hex: "9A9A9A"))
-                .multilineTextAlignment(.center)
-        }
-        .padding(32)
-        .frame(maxWidth: 460)
-        .background(Color(hex: "2A2A2A"))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: "1E1E1E"))
-        .accessibilityIdentifier("lessonsHub.placeholder.\(bead)")
     }
 }
 

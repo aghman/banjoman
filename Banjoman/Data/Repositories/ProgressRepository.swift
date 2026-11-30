@@ -169,6 +169,17 @@ struct ProgressRepository: Sendable {
         }
     }
 
+    /// Every exercise, in insertion order. The Progress tab (ban-02f.5) joins
+    /// practice entries to exercises to name them and to resolve their module
+    /// for the module/exercise filters.
+    func observeExercises() -> ValueObservation<ValueReducers.Fetch<[Exercise]>> {
+        ValueObservation.tracking { db in try Self.fetchAllExercises(db) }
+    }
+
+    func allExercises() async throws -> [Exercise] {
+        try await writer.read { db in try Self.fetchAllExercises(db) }
+    }
+
     /// Completed-lesson count and stored-lesson count, for progress bars.
     func observeCompletionSummary() -> ValueObservation<ValueReducers.Fetch<CompletionSummary>> {
         ValueObservation.tracking { db in
@@ -191,6 +202,10 @@ struct ProgressRepository: Sendable {
 
     private static func fetchAll(_ db: Database) throws -> [UserProgress] {
         try UserProgress.order(Column("id")).fetchAll(db)
+    }
+
+    private static func fetchAllExercises(_ db: Database) throws -> [Exercise] {
+        try Exercise.order(Column("id")).fetchAll(db)
     }
 
     private static func findRow(
