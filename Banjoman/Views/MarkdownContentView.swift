@@ -34,6 +34,18 @@ struct MarkdownContentView: View {
 struct MarkdownBlockView: View {
     let block: MarkdownBlock
 
+    /// Accessibility identifier every fenced block publishes, chord grids
+    /// included, so VoiceOver and query tests still see a code fence after
+    /// ban-3pc.5 MINOR 3.
+    static let codeBlockIdentifier = "markdown.codeBlock"
+    /// Wood hairline around a fenced block (`Primary` at 40%, the plain code
+    /// block's original border).
+    static let codeBlockBorder = Color(hex: "8B5A2B").opacity(0.4)
+    /// Panel behind a fenced block (`BG panel`).
+    static let codeBlockPanel = Color(hex: "2A2A2A")
+    /// Shared corner radius for the fenced-block panel and its border.
+    static let codeBlockRadius: CGFloat = 8
+
     var body: some View {
         switch block {
         case let .heading(level, text):
@@ -53,11 +65,13 @@ struct MarkdownBlockView: View {
             // ban-3pc.3: a fenced block that parses as a chord grid gains its
             // diagram next to the (untouched) grid text; anything else renders
             // as before, so tab blocks and MarkdownDocument's no-drop contract
-            // are unaffected.
-            if let diagram = ChordCatalog.diagram(forGridText: code) {
+            // are unaffected. `codeBranch(for:)` is the single decision `body`
+            // reads, pinned by ChordDiagramTests (ban-3pc.5 MINOR 4).
+            switch Self.codeBranch(for: code) {
+            case let .chordDiagram(diagram):
                 ChordDiagramInlineBlock(diagram: diagram, code: code)
-            } else {
-                codeBlock(code)
+            case let .plainCode(text):
+                codeBlock(text)
             }
 
         case let .quote(text):
@@ -76,6 +90,34 @@ struct MarkdownBlockView: View {
     }
 
     // MARK: - Pieces
+
+    /// Where a fenced block goes: the chord-diagram branch or plain code.
+    ///
+    /// `body` switches on exactly this value, so the wiring ban-3pc.3 added is
+    /// assertable without a window: the test names the branch a seeded grid and
+    /// a roll block each take (ban-3pc.5 MINOR 4), and the diagram it resolves
+    /// to is the same one `ChordDiagramInlineBlock` receives.
+    enum CodeBranch: Equatable {
+        case chordDiagram(ChordDiagram)
+        case plainCode(String)
+    }
+
+    static func codeBranch(for code: String) -> CodeBranch {
+        guard let diagram = ChordCatalog.diagram(forGridText: code) else {
+            return .plainCode(code)
+        }
+        return .chordDiagram(diagram)
+    }
+
+    /// A fenced block drawn beside a chord diagram: the plain code panel with the
+    /// diagram in front of it.
+    @ViewBuilder
+    private func codePanel(_ code: String) -> some View {
+        MarkdownCodePanel(code: code, panel: Self.codeBlockPanel,
+                          border: Self.codeBlockBorder,
+                          radius: Self.codeBlockRadius,
+                          identifier: Self.codeBlockIdentifier)
+    }
 
     @ViewBuilder
     private func heading(_ text: String, level: Int) -> some View {
@@ -115,23 +157,11 @@ struct MarkdownBlockView: View {
     }
 
     /// Fenced tab/ASCII blocks: monospaced, panel background, horizontal scroll
-    /// so a wide banjo tab line stays on one line.
+    /// so a wide banjo tab line stays on one line. The same panel the chord
+    /// branch draws beside its diagram (ban-3pc.5 MINOR 3), so both fences carry
+    /// the `markdown.codeBlock` identifier and the wood border.
     private func codeBlock(_ code: String) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            Text(verbatim: code)
-                .font(.callout.monospaced())
-                .foregroundColor(Color(hex: "E6E6E6"))
-                .multilineTextAlignment(.leading)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background(Color(hex: "2A2A2A"))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color(hex: "8B5A2B").opacity(0.4), lineWidth: 1)
-        )
-        .accessibilityIdentifier("markdown.codeBlock")
+        codePanel(code)
     }
 
     /// Inline markdown (bold, italic, code, links) resolved by Foundation.
@@ -162,6 +192,40 @@ struct MarkdownBlockView: View {
         if run.isItalic { piece = piece.italic() }
         if run.isStruck { piece = piece.strikethrough() }
         return piece.foregroundColor(run.link == nil ? color : Color(hex: "F5A623"))
+    }
+}
+
+/// The panel every fenced block in a lesson is drawn on.
+///
+/// Single source of the code-fence look and its accessibility contract:
+/// monospaced text on `BG panel`, a wood hairline, horizontal scroll so a wide
+/// banjo tab line stays on one line, and the `markdown.codeBlock` identifier.
+/// `MarkdownBlockView`'s plain branch and `ChordDiagramInlineBlock` both render
+/// through it, which is why a chord fence is still a code block to VoiceOver and
+/// to identifier queries (ban-3pc.5 MINOR 3).
+struct MarkdownCodePanel: View {
+    let code: String
+    var panel: Color = Color(hex: "2A2A2A")
+    var border: Color = Color(hex: "8B5A2B").opacity(0.4)
+    var radius: CGFloat = 8
+    var identifier: String = MarkdownBlockView.codeBlockIdentifier
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(verbatim: code)
+                .font(.callout.monospaced())
+                .foregroundColor(Color(hex: "E6E6E6"))
+                .multilineTextAlignment(.leading)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(panel)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .stroke(border, lineWidth: 1)
+        )
+        .accessibilityIdentifier(identifier)
     }
 }
 

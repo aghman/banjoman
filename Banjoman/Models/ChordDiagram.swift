@@ -102,6 +102,53 @@ struct ChordDiagram: Identifiable, Equatable, Hashable, Sendable {
 
     // MARK: - Accessors
 
+    /// Fret rows a standard diagram shows.
+    static let defaultWindowFrets = 5
+
+    /// The grid rows that draw `fretted` positions, as `(startFret, windowFrets)`.
+    ///
+    /// Convention: `windowFrets` rows, floated up the neck so the highest
+    /// fretted string sits in the bottom row, otherwise anchored at the nut.
+    /// The float is then capped at the *lowest* fretted position and the window
+    /// grows to cover the span, so a grid that mixes low and high frets
+    /// (e.g. `[2, 10, …]`) cannot draw a dot above the top wire — anchoring on
+    /// the maximum alone did exactly that (ban-3pc.5 MINOR 1).
+    static func window(forFretted fretted: [Int], rows: Int = defaultWindowFrets)
+        -> (startFret: Int, windowFrets: Int) {
+        guard let highest = fretted.max(), let lowest = fretted.min() else {
+            return (1, rows)
+        }
+        let floated = highest > rows ? highest - rows + 1 : 1
+        let start = max(1, min(floated, lowest))
+        return (start, max(rows, highest - start + 1))
+    }
+
+    /// The fret rows this diagram draws.
+    var fretWindow: ClosedRange<Int> {
+        startFret...(startFret + windowFrets - 1)
+    }
+
+    /// True when every fretted position and barre lands on a drawn row. Open
+    /// and muted strings are markers above the grid, not rows, so they are
+    /// exempt. A diagram built from a grid always fits; a hand-built one whose
+    /// window is too small has its dots clamped by `ChordDiagramLayout`
+    /// (ban-3pc.5 MINOR 1) and is caught by this instead.
+    var fitsInWindow: Bool {
+        for position in positions {
+            if case let .fret(fret, _) = position, !fretWindow.contains(fret) { return false }
+        }
+        return barres.allSatisfy { fretWindow.contains($0.fret) }
+    }
+
+    /// Fretted values only (open and muted strings excluded) — the input to
+    /// `window(forFretted:)`.
+    var frettedValues: [Int] {
+        positions.compactMap { position in
+            if case let .fret(fret, _) = position { return fret }
+            return nil
+        }
+    }
+
     func position(string: Int) -> ChordStringPosition {
         positions[string - 1]
     }
@@ -271,7 +318,12 @@ struct ChordDiagramLayout: Equatable, Sendable {
             band + Double(fret - (startFret - 1)) * rowHeight
         }
         func dotY(_ fret: Int) -> Double {
-            (wireY(fret - 1) + wireY(fret)) / 2
+            // Clamped into the drawn rows: a position outside the window would
+            // land above the top wire or below the last row (ban-3pc.5 MINOR 1).
+            let center = (wireY(fret - 1) + wireY(fret)) / 2
+            let firstRow = band + rowHeight / 2
+            let lastRow = band + Double(windowFrets) * rowHeight - rowHeight / 2
+            return min(max(center, firstRow), lastRow)
         }
         func stringX(_ string: Int) -> Double {
             Double(ChordDiagram.stringCount - string) / Double(ChordDiagram.stringCount - 1)
@@ -298,14 +350,20 @@ struct ChordDiagramLayout: Equatable, Sendable {
         }
 
         let builtBarres: [ChordBarreRect] = barres.map { barre in
-            let x0 = stringX(barre.strings.upperBound) - Self.stringHalfSpan
-            let x1 = stringX(barre.strings.lowerBound) + Self.stringHalfSpan
+            // The capsule ends `stringHalfSpan` past its outer string columns,
+            // clamped to the plot: a barre touching string 1 or 5 used to reach
+            // normalized -0.10/1.10 and clipped at the panel corner
+            // (ban-3pc.5 MINOR 2). Clamping keeps it inside the grid, and the
+            // outer string column is still covered because the capsule centre
+            // sits on the same x the dot does.
+            let x0 = min(max(stringX(barre.strings.upperBound) - Self.stringHalfSpan, 0), 1)
+            let x1 = min(max(stringX(barre.strings.lowerBound) + Self.stringHalfSpan, 0), 1)
             let centerY = dotY(barre.fret)
             let height = rowHeight * 0.56
             return ChordBarreRect(
                 barre: barre,
                 rect: CGRect(x: x0, y: centerY - height / 2,
-                             width: x1 - x0, height: height))
+                             width: max(0, x1 - x0), height: height))
         }
 
         self.startFret = startFret

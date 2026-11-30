@@ -122,17 +122,9 @@ enum ChordGridParser {
         let beforeBar = text.components(separatedBy: "│").first ?? text
         let stripped = removingParentheses(beforeBar)
 
-        var tokens: [String] = []
-        var number = ""
-        for character in stripped {
-            if character.isNumber {
-                number.append(character)
-            } else {
-                if !number.isEmpty { tokens.append(number); number = "" }
-                if character == "x" || character == "X" { tokens.append("x") }
-            }
-        }
-        if !number.isEmpty { tokens.append(number) }
+        // The fret token lives in the line's rule window: the dash run that
+        // follows the string letter, nothing more (ban-3pc.5 NIT 5).
+        let tokens = fretTokens(inWindow: stripped.dropFirst())
         guard tokens.count == 1 else { return nil }
 
         let fret: Int?
@@ -147,6 +139,50 @@ enum ChordGridParser {
             muted = false
         }
         return LineParse(letter: letter, fret: fret, finger: finger(in: text), muted: muted)
+    }
+
+    /// The fret tokens inside a line's rule window.
+    ///
+    /// The window is the maximal run of rule characters (`─`, `-`) and fret
+    /// characters (digits, `x`/`X`) starting right after the string letter. It
+    /// has to end at whitespace or the end of the pre-bar text: a run stopped
+    /// by anything else (`2/4`, `4p2`) carries tab markup, so nothing is a grid
+    /// fret and the line is rejected.
+    ///
+    /// Counting tokens only inside that window — rather than over the whole
+    /// line, as before — lets an un-parenthesised numeric annotation
+    /// (`D ─2── 3rd fret`) read as the single fret it states, while roll lines
+    /// like `D ─0─0─0─0─` still fail on their token count
+    /// (ban-3pc.5 NIT 5). The paren and `│` trimming above stays, so both the
+    /// original `(or 7)` form and the plain one parse.
+    private static func fretTokens(inWindow text: Substring) -> [String] {
+        // The lessons pad the rule: `D ─2──` leaves a space after the letter.
+        var start = text.startIndex
+        while start < text.endIndex, text[start].isWhitespace {
+            start = text.index(after: start)
+        }
+        var end = start
+        while end < text.endIndex {
+            let character = text[end]
+            let inWindow = character == "─" || character == "-"
+                || character.isNumber || character == "x" || character == "X"
+            guard inWindow else { break }
+            end = text.index(after: end)
+        }
+        if end < text.endIndex, !text[end].isWhitespace { return [] }
+
+        var tokens: [String] = []
+        var number = ""
+        for character in text[start..<end] {
+            if character.isNumber {
+                number.append(character)
+                continue
+            }
+            if !number.isEmpty { tokens.append(number); number = "" }
+            if character == "x" || character == "X" { tokens.append("x") }
+        }
+        if !number.isEmpty { tokens.append(number) }
+        return tokens
     }
 
     /// Index/middle/ring/pinky words anywhere in the line (the lessons print
@@ -183,14 +219,16 @@ extension ChordDiagram {
 
     /// A diagram constructed directly from a lesson grid, for grids the
     /// catalogue does not name. No barres are inferred (the grid only prints
-    /// positions); the window floats up the neck only when the grid needs it.
+    /// positions); the window floats up the neck only when the grid needs it,
+    /// and is derived from both ends of the printed fret range so a mixed
+    /// low/high grid still draws every dot on a row (ban-3pc.5 MINOR 1).
     init?(grid: ChordGrid, key: String = "grid", title: String = "Chord") {
-        let fretted = grid.frets.compactMap { $0 }.filter { $0 > 0 }
-        let start = fretted.max().map { $0 > 5 ? $0 - 4 : 1 } ?? 1
         let positions: [ChordStringPosition] = zip(grid.frets, grid.fingers).map { fret, finger in
             guard let fret else { return .muted }
             return fret == 0 ? .open : .fret(fret, finger: finger)
         }
-        self.init(key: key, title: title, positions: positions, startFret: start)
+        let window = Self.window(forFretted: grid.frets.compactMap { $0 }.filter { $0 > 0 })
+        self.init(key: key, title: title, positions: positions,
+                  startFret: window.startFret, windowFrets: window.windowFrets)
     }
 }

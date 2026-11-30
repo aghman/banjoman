@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Banjoman
 
@@ -449,5 +450,278 @@ final class ChordDiagramTests: XCTestCase {
         XCTAssertTrue(summary.contains("string 3 open"))
         let f = ChordDiagramView(diagram: ChordCatalog.named("F-Shape Barre")!)
         XCTAssertTrue(f.accessibilitySummary.contains("string 5 muted"))
+    }
+
+    // MARK: - Review follow-ups (ban-3pc.5, rev-20261130-100728-9271)
+
+    /// True when a value of `Kind` appears in the tree `root` renders to.
+    ///
+    /// `MarkdownBlockView.body` is a `ViewBuilder` switch, so the branch it took
+    /// is a fact about the value: `_ConditionalContent` stores only the selected
+    /// case. Walking the tree proves the wiring without hosting a window, in the
+    /// same spirit as the `Mirror` zero-@State contract tests.
+    private func renders<Kind: View>(_ kind: Kind.Type, in root: Any, budget: inout Int) -> Bool {
+        guard budget > 0 else { return false }
+        budget -= 1
+        if root is Kind { return true }
+        for child in Mirror(reflecting: root).children {
+            if renders(kind, in: child.value, budget: &budget) { return true }
+        }
+        return false
+    }
+
+    private func renders<Kind: View>(_ kind: Kind.Type, in root: Any) -> Bool {
+        var budget = 4000
+        return renders(kind, in: root, budget: &budget)
+    }
+
+    // MINOR 1 — the drawing window covers the lowest fretted string too.
+
+    func testWindowCoversEveryFrettedString() {
+        func window(_ fretted: [Int]) -> [Int] {
+            let w = ChordDiagram.window(forFretted: fretted)
+            return [w.startFret, w.windowFrets]
+        }
+        // Plain open-position shape: anchored at the nut, five rows.
+        XCTAssertEqual(window([2, 1, 2]), [1, 5])
+        // Up the neck: floats so the top fret is the bottom row.
+        XCTAssertEqual(window([7, 7, 7, 7]), [3, 5])
+        XCTAssertEqual(window([5, 5, 5, 5, 5]), [1, 5])
+        // Mixed low + high: anchoring on the maximum alone started the window at
+        // fret 6 and left the fret-2 dot above the top wire. It now starts at the
+        // lowest fretted string and grows to nine rows (2...10).
+        XCTAssertEqual(window([2, 10, 10, 10]), [2, 9])
+        XCTAssertEqual(window([5, 12]), [5, 8], "low fret 5 with high fret 12")
+        // Open and muted strings are markers, not rows: they never move it.
+        XCTAssertEqual(window([]), [1, 5])
+    }
+
+    func testMixedLowHighGridDrawsEveryDotInsideTheWindow() throws {
+        // A grid no lesson prints today, built to the same shape the review
+        // named: `[2, 10, …]`. The window must hold both ends.
+        let grid = ChordGrid(
+            frets: frets([10, 10, 2, 10, 0]),
+            fingers: [1, 1, 2, 1, nil],
+            rawLines: [],
+            unplayableDroneFret: nil)
+        let diagram = try XCTUnwrap(ChordDiagram(grid: grid))
+        XCTAssertTrue(diagram.fitsInWindow,
+                      "frets \(diagram.frettedValues) outside window \(diagram.fretWindow)")
+        XCTAssertEqual(diagram.startFret, 2)
+        XCTAssertEqual(diagram.windowFrets, 9)
+
+        let layout = ChordDiagramLayout(diagram: diagram)
+        XCTAssertEqual(layout.dots.count, 4, "every fretted string draws a dot")
+        for dot in layout.dots {
+            XCTAssertGreaterThanOrEqual(dot.y, ChordDiagramLayout.markerBand,
+                                        "fret \(dot.fret) dot sits above the top wire")
+            XCTAssertLessThanOrEqual(dot.y, 1, "fret \(dot.fret) dot sits below the last row")
+        }
+        // The fret-2 dot is on the first drawn row, the fret-10 dot on the last.
+        let low = try XCTUnwrap(layout.dots.first { $0.fret == 2 })
+        let high = try XCTUnwrap(layout.dots.first { $0.fret == 10 })
+        XCTAssertEqual(low.y, layout.rowHeight / 2 + ChordDiagramLayout.markerBand, accuracy: 1e-9)
+        XCTAssertEqual(high.y, 1 - layout.rowHeight / 2, accuracy: 1e-9)
+        XCTAssertGreaterThan(high.y, low.y, "rows run downward with the neck")
+    }
+
+    func testEveryCatalogueAndShiftedDiagramFitsItsWindow() throws {
+        for diagram in ChordCatalog.all {
+            XCTAssertTrue(diagram.fitsInWindow, "\(diagram.key) draws outside \(diagram.fretWindow)")
+            let layout = ChordDiagramLayout(diagram: diagram)
+            for dot in layout.dots {
+                XCTAssertGreaterThanOrEqual(dot.y, ChordDiagramLayout.markerBand,
+                                            "\(diagram.key) fret \(dot.fret) above the top wire")
+                XCTAssertLessThanOrEqual(dot.y, 1, "\(diagram.key) fret \(dot.fret) below the grid")
+            }
+        }
+        // Movable shapes stay inside after a transposition in either direction.
+        for key in ["f-shape-barre", "d-shape-barre", "d-5th-fret-barre", "d-tuning-shape"] {
+            let diagram = try XCTUnwrap(ChordCatalog.named(key))
+            for semitones in [-2, -1, 1, 2, 7] {
+                guard let moved = diagram.shifted(by: semitones) else { continue }
+                XCTAssertTrue(moved.fitsInWindow,
+                              "\(diagram.key) shifted \(semitones) leaves window \(moved.fretWindow)")
+            }
+        }
+    }
+
+    func testHandBuiltWindowTooSmallClampsDotsIntoTheGrid() {
+        // Defence in depth: a diagram whose declared window cannot hold its own
+        // frets keeps every dot on a drawn row instead of painting above the nut.
+        let layout = ChordDiagramLayout(startFret: 6, windowFrets: 5,
+                                        gridFrets: frets([2, 8, 8, 8, nil]),
+                                        fingers: [1, 1, 1, 1, nil], barres: [])
+        guard let offWindow = layout.dots.first(where: { $0.fret == 2 }) else {
+            return XCTFail("an off-window position must still draw a dot")
+        }
+        XCTAssertEqual(offWindow.y, ChordDiagramLayout.markerBand + layout.rowHeight / 2,
+                       accuracy: 1e-9, "an off-window dot clamps to the first row")
+        let inWindow = layout.dots.first(where: { $0.fret == 8 })
+        guard let inWindowDot = inWindow else {
+            return XCTFail("the in-window dots must still draw")
+        }
+        XCTAssertEqual(inWindowDot.y, 0.60, accuracy: 1e-9,
+                       "a dot already inside the window is untouched")
+        XCTAssertTrue(layout.dots.allSatisfy {
+            $0.y >= ChordDiagramLayout.markerBand && $0.y <= 1
+        })
+    }
+
+    // MINOR 2 — barre capsules stay inside the normalized plot.
+
+    func testBarreCapsulesStayInsideThePlot() throws {
+        for diagram in ChordCatalog.all where !diagram.barres.isEmpty {
+            let layout = ChordDiagramLayout(diagram: diagram)
+            for entry in layout.barreRects {
+                let key = "\(diagram.key) barre \(entry.barre.fret) strings \(entry.barre.strings)"
+                XCTAssertGreaterThanOrEqual(entry.rect.minX, 0, "\(key) overshoots the left edge")
+                XCTAssertLessThanOrEqual(entry.rect.maxX, 1, "\(key) overshoots the right edge")
+                XCTAssertGreaterThan(entry.rect.width, 0, "\(key) collapsed")
+                XCTAssertLessThanOrEqual(entry.rect.minY, 1, "\(key) below the grid")
+                XCTAssertGreaterThanOrEqual(entry.rect.minY, 0, "\(key) above the marker band")
+            }
+        }
+
+        // The full-neck barre is the case that used to reach -0.10 / 1.10.
+        let five = ChordDiagramLayout(diagram: ChordCatalog.named("d-5th-fret-barre")!)
+        let capsule = try XCTUnwrap(five.barreRects.first)
+        XCTAssertEqual(capsule.rect.minX, 0, accuracy: 1e-9)
+        XCTAssertEqual(capsule.rect.maxX, 1, accuracy: 1e-9)
+        // A capsule that does not touch an outer string keeps its overhang.
+        let f = ChordDiagramLayout(diagram: ChordCatalog.named("f-shape-barre")!)
+        let inner = try XCTUnwrap(f.barreRects.first)
+        XCTAssertEqual(inner.rect.minX, 0.15, accuracy: 1e-9)
+        XCTAssertEqual(inner.rect.maxX, 0.85, accuracy: 1e-9)
+    }
+
+    func testBarreCapsuleStillCoversItsOuterStrings() throws {
+        // Clamping must not pull the capsule back off the strings it bars.
+        for diagram in ChordCatalog.all where !diagram.barres.isEmpty {
+            let layout = ChordDiagramLayout(diagram: diagram)
+            for entry in layout.barreRects {
+                let barre = entry.barre
+                for string in barre.strings {
+                    let x = layout.x(string: string)
+                    XCTAssertLessThanOrEqual(entry.rect.minX, x + 1e-12,
+                                             "\(diagram.key): capsule starts past string \(string)")
+                    XCTAssertGreaterThanOrEqual(entry.rect.maxX, x - 1e-12,
+                                                "\(diagram.key): capsule stops before string \(string)")
+                }
+            }
+        }
+    }
+
+    // MINOR 3 — a chord fence is still a code fence.
+
+    func testChordFenceCarriesTheCodeBlockIdentifierAndBorder() throws {
+        // One source for both branches, so the identifier cannot drift again.
+        XCTAssertEqual(MarkdownBlockView.codeBlockIdentifier, "markdown.codeBlock")
+        let view = ChordDiagramInlineBlock(diagram: ChordCatalog.named("c")!, code: "D ─2──")
+        XCTAssertTrue(renders(MarkdownCodePanel.self, in: view.body),
+                      "the inline chord block must draw the shared fence panel")
+        let panel = MarkdownCodePanel(code: "D ─2──")
+        XCTAssertEqual(panel.identifier, MarkdownBlockView.codeBlockIdentifier,
+                       "the panel's default identifier is the code-fence one")
+        XCTAssertEqual(panel.border, MarkdownBlockView.codeBlockBorder,
+                       "the panel's default border is the wood hairline")
+        XCTAssertEqual(panel.radius, 8)
+    }
+
+    // MINOR 4 — MarkdownBlockView really takes the chord branch.
+
+    func testMarkdownBlockViewRoutesSeededGridsToTheChordBranch() throws {
+        let modules = try seededLessons()
+        let found = allGrids(in: modules)
+        XCTAssertEqual(found.count, 13, "seed grids: \(found.map(\.lessonID))")
+
+        for item in found {
+            let code = item.grid.rawLines.joined(separator: "\n")
+            switch MarkdownBlockView.codeBranch(for: code) {
+            case let .chordDiagram(diagram):
+                XCTAssertEqual(diagram.gridFrets, item.grid.frets,
+                               "\(item.lessonID): branch resolved the wrong frets")
+            case .plainCode:
+                XCTFail("\(item.lessonID): a chord grid must take the diagram branch — \(label(item.grid))")
+            }
+
+            // …and the view body really renders that branch.
+            let block = MarkdownBlockView(block: .codeBlock(language: nil, text: code))
+            XCTAssertTrue(renders(ChordDiagramInlineBlock.self, in: block.body),
+                          "\(item.lessonID): MarkdownBlockView did not build the diagram")
+            XCTAssertFalse(renders(MarkdownCodePanel.self, in: block.body),
+                           "\(item.lessonID): the diagram branch must replace the bare panel")
+        }
+    }
+
+    func testMarkdownBlockViewLeavesTabFencesOnThePlainBranch() throws {
+        let roll = """
+        D ─0─0─0─0─│ T I T I (thumb-index-thumb-index)
+        ig ─0─────0─────│ Thumb + index alternating
+        """
+        XCTAssertEqual(MarkdownBlockView.codeBranch(for: roll), .plainCode(roll))
+        let block = MarkdownBlockView(block: .codeBlock(language: nil, text: roll))
+        XCTAssertFalse(renders(ChordDiagramInlineBlock.self, in: block.body),
+                       "a roll block must not draw a chord diagram")
+        XCTAssertTrue(renders(MarkdownCodePanel.self, in: block.body),
+                      "a roll block keeps the code panel, identifier and border")
+    }
+
+    // NIT 5 — an un-parenthesised numeric annotation is prose, not a fret.
+
+    func testParserAcceptsNumericAnnotationOutsideParentheses() throws {
+        let text = """
+        D ─2── 3rd fret
+        B ─1── middle finger here
+        G ─0── open
+        D ─2── ring finger
+        g ─0── drone open
+        """
+        let grid = try XCTUnwrap(ChordGridParser.grid(in: text),
+                                 "a prose number after the rule is not a second fret token")
+        XCTAssertEqual(grid.frets, frets([2, 1, 0, 2, 0]))
+
+        // The parenthesised form the seed uses still parses identically.
+        let parenthesised = """
+        D ─2── (3rd fret)
+        B ─1── (middle finger here)
+        G ─0──
+        D ─2── (ring finger)
+        g ─0──
+        """
+        XCTAssertEqual(ChordGridParser.grid(in: parenthesised)?.frets, grid.frets)
+    }
+
+    func testNarrowTokenWindowStillRejectsTabRuns() throws {
+        // Several frets inside one rule: still not a grid.
+        let roll = """
+        D ─0─0─0─0─│ T I T I
+        B ─0─0─0─0─│ T I T I
+        G ─0─0─0─0─│ T I T I
+        D ─0─0─0─0─│ T I T I
+        g ─0─0─0─0─│ T I T I
+        """
+        XCTAssertNil(ChordGridParser.grid(in: roll))
+
+        // A figure that breaks out of the rule mid-token (slide, hammer-on) is
+        // tab markup: the window ends on a non-space, so nothing is a fret.
+        let slide = """
+        D ───2/4──4p2─0│────────0──│
+        B ─0─────────│──0───0────│
+        G ───────────│───0──────│
+        D ───────────│──────────│
+        g ───────────│──────────│
+        """
+        XCTAssertNil(ChordGridParser.grid(in: slide))
+
+        // Out-of-range frets stay out of range even with prose behind them.
+        let impossible = """
+        D ───23── fret 1
+        B ───1───
+        G ───0───
+        D ───2───
+        g ───0───
+        """
+        XCTAssertNil(ChordGridParser.grid(in: impossible))
     }
 }

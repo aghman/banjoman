@@ -306,16 +306,10 @@ struct ChordDiagramInlineBlock: View {
         HStack(alignment: .top, spacing: 16) {
             ChordDiagramView(diagram: diagram, theme: theme)
                 .frame(width: 150)
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(verbatim: code)
-                    .font(.callout.monospaced())
-                    .foregroundColor(Color(hex: "E6E6E6"))
-                    .multilineTextAlignment(.leading)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(theme.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            // The shared fence panel: same wood border and `markdown.codeBlock`
+            // identifier a plain code block gets, so a chord fence is still
+            // queryable as one (ban-3pc.5 MINOR 3).
+            MarkdownCodePanel(code: code, panel: theme.panel)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chordDiagram.inline.\(diagram.key)")
