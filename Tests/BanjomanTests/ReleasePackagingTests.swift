@@ -18,6 +18,9 @@ final class ReleasePackagingTests: XCTestCase {
         XCTAssertTrue(content.contains("$(BUILD_NUM)"), "Makefile should wire BUILD_NUM into Info.plist")
         XCTAssertTrue(content.contains("$(BUNDLE_ID)"), "Makefile should wire BUNDLE_ID into Info.plist")
         XCTAssertFalse(content.contains("|| echo \"⚠️ hdiutil not available"), "dmg target should not swallow errors")
+        XCTAssertTrue(content.contains("CFBundleIconFile"), "Makefile should set CFBundleIconFile")
+        XCTAssertFalse(content.contains("CFBundleIconName"), "Makefile should not use CFBundleIconName")
+        XCTAssertTrue(content.contains("cp -rf $(PRODUCTS)/Banjoman_Banjoman.bundle $(APP_DIR)/Contents/Resources/"), "Makefile should copy resource bundle into app")
     }
 
     func testAppIconExists() throws {
