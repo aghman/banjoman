@@ -448,9 +448,14 @@ final class LearningViewModel {
     }
 
     /// Selects "continue where you left off"; returns the module opened.
+    ///
+    /// Also switches the hub to the Lessons tab: the button lives in the
+    /// header and is reachable from Progress / Practice Log, and the hub
+    /// renders on `tab` (review rev-20261130-174517-1262 MAJOR context).
     @discardableResult
     func continueLearning() -> LearningModule? {
         guard let id = continueModuleID else { return nil }
+        tab = .lessons
         select(moduleID: id)
         return module(id: id)
     }

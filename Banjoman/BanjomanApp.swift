@@ -102,9 +102,14 @@ struct BanjomanApp: App {
                 onOpenLibrary: { selectedModule = .library },
                 onOpenLesson: { lesson in
                     // ban-47e.2: Continue Learning → LessonDetailView
-                    // (ARCHITECTURE.md:299) — open the recommended lesson,
-                    // not just the sidebar module.
+                    // (ARCHITECTURE.md:299). The hub renders on `tab`, so the
+                    // Lessons tab is selected too — a stale Progress/Practice
+                    // Log tab would otherwise swallow the navigation. A
+                    // recommendation that went stale since render fails the
+                    // selects closed, but the learner still lands on the
+                    // Lessons hub (module browser or the module's list).
                     selectedModule = .lessons
+                    learningModel.selectTab(.lessons)
                     learningModel.select(moduleID: lesson.moduleID)
                     learningModel.select(lessonID: lesson.lessonID)
                 })

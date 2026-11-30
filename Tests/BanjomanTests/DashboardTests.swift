@@ -403,9 +403,11 @@ final class DashboardTests: XCTestCase {
                      "the hub shares the same rule — they cannot disagree")
     }
 
-    /// MINOR 4: the dashboard's recommendation is openable through the hub's
-    /// selections — module then lesson — landing on the lesson detail pane,
-    /// which is exactly what BanjomanApp's `onOpenLesson` closure does.
+    /// MINOR 4 (and review rev-20261130-174517-1262 MAJOR): the dashboard's
+    /// recommendation is openable through the hub's selections — tab, then
+    /// module, then lesson — landing on the lesson detail even when the
+    /// learner last left the hub on a different tab. This mirrors exactly
+    /// what BanjomanApp's `onOpenLesson` closure does.
     func testContinueRecommendationOpensLessonDetailThroughHub() async throws {
         let lessonsRepo = LessonRepository(database: database)
         let progress = ProgressRepository(database: database)
@@ -424,12 +426,25 @@ final class DashboardTests: XCTestCase {
 
         let next = try XCTUnwrap(dashboard.nextLesson)
         XCTAssertEqual(next.lessonID, rudiments[1].id)
+
+        // The learner last left the hub on the Progress tab (review MAJOR):
+        // `lessonPane` alone would pass even if navigation were swallowed.
+        hub.selectTab(.progress)
+        hub.selectTab(.lessons)                      // what the closure does
         XCTAssertTrue(hub.select(moduleID: next.moduleID),
                        "a recommended module is unlocked, so it selects")
         XCTAssertTrue(hub.select(lessonID: next.lessonID),
                        "a recommended lesson is in it, so it opens")
+        XCTAssertEqual(hub.tab, .lessons, "the hub renders on `tab`")
         XCTAssertEqual(hub.lessonPane, .lessonDetail)
         XCTAssertEqual(hub.selectedLesson?.id, next.lessonID)
+
+        // The hub's own Continue button recovers from a stale tab too.
+        hub.backToModules()
+        hub.selectTab(.practiceLog)
+        XCTAssertEqual(hub.continueLearning()?.id, "rudiments")
+        XCTAssertEqual(hub.tab, .lessons)
+        XCTAssertEqual(hub.lessonPane, .lessonList)
     }
 
     // MARK: - Helpers

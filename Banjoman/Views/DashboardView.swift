@@ -82,9 +82,16 @@ struct DashboardView: View {
                         label: "practised")
                     metric(
                         value: "\(model.streakDays)",
-                        label: model.streakCaption)  // rendered (review MINOR 6)
+                        label: "day streak")
                     Spacer()
                 }
+
+                // The tested streak copy, as a secondary line — the big
+                // number plus a plain label, no doubled-up digits
+                // (review rev-20261130-174517-1262 MINOR).
+                Text(model.streakCaption)
+                    .font(.caption)
+                    .foregroundColor(Color(hex: "9A9A9A"))
 
                 Divider().overlay(Color(hex: "9A9A9A").opacity(0.3))
 
