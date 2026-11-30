@@ -50,7 +50,15 @@ struct MarkdownBlockView: View {
             list(items.enumerated().map { (bullet: "\(start + $0.offset).", text: $0.element) })
 
         case let .codeBlock(_, code):
-            codeBlock(code)
+            // ban-3pc.3: a fenced block that parses as a chord grid gains its
+            // diagram next to the (untouched) grid text; anything else renders
+            // as before, so tab blocks and MarkdownDocument's no-drop contract
+            // are unaffected.
+            if let diagram = ChordCatalog.diagram(forGridText: code) {
+                ChordDiagramInlineBlock(diagram: diagram, code: code)
+            } else {
+                codeBlock(code)
+            }
 
         case let .quote(text):
             HStack(alignment: .top, spacing: 10) {
