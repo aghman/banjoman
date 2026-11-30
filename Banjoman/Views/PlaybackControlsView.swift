@@ -58,44 +58,54 @@ struct PlaybackControlsView: View {
     private var progressBar: some View {
         VStack(spacing: 4) {
             GeometryReader { geo in
+                let dur = duration
+                let ratio = dur > 0 ? currentPosition / dur : 0
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(hex: "1E1E1E"))
                         .frame(height: 6)
 
-                    if case .playing(let pos, let dur) = viewModel.state,
-                       dur > 0 {
+                    // Loop band: the wrapped range, drawn under the playhead
+                    // so both remain visible (ban-9af.7).
+                    if viewModel.isLoopActive, dur > 0,
+                       let loopStart = viewModel.loopStart,
+                       let loopEnd = viewModel.loopEnd {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(Color(hex: "F5A623"))
-                            .frame(width: geo.size.width * (pos / dur), height: 6)
-                            .animation(.linear(duration: 0.1), value: pos)
+                            .stroke(Color(hex: "8B5A2B"), lineWidth: 1)
+                            .frame(
+                                width: max(2, geo.size.width * (loopEnd - loopStart) / dur),
+                                height: 10)
+                            .offset(x: geo.size.width * loopStart / dur)
                     }
 
-                    if case .paused(let pos, let dur) = viewModel.state,
-                       dur > 0 {
+                    if dur > 0 {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(Color(hex: "9A9A9A"))
-                            .frame(width: geo.size.width * (pos / dur), height: 6)
+                            .fill(viewModel.state.isPlaying
+                                ? Color(hex: "F5A623")
+                                : Color(hex: "9A9A9A"))
+                            .frame(width: geo.size.width * ratio, height: 6)
+                            .animation(.linear(duration: 0.1), value: currentPosition)
                     }
                 }
+                .frame(maxHeight: .infinity, alignment: .center)
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onEnded { value in
-                            let dur = duration
                             guard dur > 0 else { return }
-                            let ratio = value.location.x / geo.size.width
+                            let ratio = min(max(value.location.x / geo.size.width, 0), 1)
                             viewModel.seek(to: ratio * dur)
                         }
                 )
+                .accessibilityIdentifier("playback.seekBar")
             }
-            .frame(height: 6)
+            .frame(height: 12)
 
             HStack {
-                Text(formatTime(currentPosition))
+                Text(Self.formatTime(currentPosition))
                     .font(.caption.monospacedDigit())
                     .foregroundColor(Color(hex: "9A9A9A"))
                 Spacer()
-                Text(formatTime(duration))
+                Text(Self.formatTime(duration))
                     .font(.caption.monospacedDigit())
                     .foregroundColor(Color(hex: "9A9A9A"))
             }
@@ -115,6 +125,8 @@ struct PlaybackControlsView: View {
             .buttonStyle(.plain)
             .foregroundColor(Color(hex: "E6E6E6"))
             .disabled(!hasTrack())
+            .accessibilityLabel("Stop")
+            .accessibilityIdentifier("playback.stop")
 
             Button {
                 viewModel.togglePlayPause()
@@ -126,6 +138,8 @@ struct PlaybackControlsView: View {
             .foregroundColor(Color(hex: "F5A623"))
             .disabled(!hasTrack())
             .keyboardShortcut(.space, modifiers: [])
+            .accessibilityLabel(viewModel.state.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("playback.playPause")
         }
     }
 
@@ -142,6 +156,8 @@ struct PlaybackControlsView: View {
                 set: { viewModel.setTempo($0) }
             ), in: 0.5...2.0, step: 0.05)
                 .disabled(!hasTrack())
+                .accessibilityLabel("Tempo")
+                .accessibilityIdentifier("playback.tempo")
 
             Image(systemName: "hare.fill")
                 .foregroundColor(Color(hex: "9A9A9A"))
@@ -156,21 +172,50 @@ struct PlaybackControlsView: View {
 
     // MARK: - Loop
 
+    /// Loop range controls (ban-9af.7): mark A/B at the playhead, see the
+    /// active range, clear it. All drive `PlaybackViewModel`, so the preview
+    /// pane and the full player share one loop state.
     private var loopSection: some View {
-        HStack {
+        HStack(spacing: 8) {
+            Button("A") { viewModel.markLoopStart() }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!hasTrack())
+                .accessibilityLabel("Set loop start at playhead")
+
+            Button("B") { viewModel.markLoopEnd() }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!hasTrack())
+                .accessibilityLabel("Set loop end at playhead")
+
+            Text(loopStatusText)
+                .font(.caption.monospacedDigit())
+                .foregroundColor(viewModel.isLoopActive
+                    ? Color(hex: "F5A623")
+                    : Color(hex: "9A9A9A"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
             Button {
                 viewModel.clearLoop()
             } label: {
-                Image(systemName: "repeat.circle")
+                Image(systemName: viewModel.isLoopActive
+                    ? "repeat.circle.fill" : "repeat.circle")
             }
             .buttonStyle(.plain)
-            .foregroundColor(Color(hex: "9A9A9A"))
-            .disabled(!hasTrack())
-
-            Text("Loop")
-                .font(.caption)
-                .foregroundColor(Color(hex: "9A9A9A"))
+            .foregroundColor(viewModel.isLoopActive
+                ? Color(hex: "F5A623")
+                : Color(hex: "9A9A9A"))
+            .disabled(!hasTrack() && !viewModel.isLoopActive)
+            .accessibilityLabel("Clear loop range")
         }
+    }
+
+    private var loopStatusText: String {
+        if viewModel.isLoopActive, let start = viewModel.loopStart, let end = viewModel.loopEnd {
+            return "Loop \(Self.formatTime(start))–\(Self.formatTime(end))"
+        }
+        return "No loop"
     }
 
     // MARK: - Helpers
@@ -183,25 +228,22 @@ struct PlaybackControlsView: View {
         }
     }
 
+    /// Timeline values come from the model's published `position` /
+    /// `duration`, which every transport change updates — including seeks
+    /// while stopped, where the state enum carries no position (ban-9af.7).
     private var currentPosition: TimeInterval {
-        switch viewModel.state {
-        case .playing(let pos, _), .paused(let pos, _): return pos
-        default: return 0
-        }
+        viewModel.position
     }
 
     private var duration: TimeInterval {
-        switch viewModel.state {
-        case .playing(_, let dur), .paused(_, let dur): return dur
-        default: return 0
-        }
+        viewModel.duration
     }
 
     private func hasTrack() -> Bool {
         viewModel.currentTrack != nil
     }
 
-    private func formatTime(_ t: TimeInterval) -> String {
+    static func formatTime(_ t: TimeInterval) -> String {
         let m = Int(t) / 60
         let s = Int(t) % 60
         return String(format: "%d:%02d", m, s)

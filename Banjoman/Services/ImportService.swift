@@ -192,18 +192,39 @@ actor ImportService {
             throw ImportError.unsupportedFormat(fileExtension: fileExtension)
         }
 
+        // Guitar Pro 5 (ban-9af.4): the parser caps the file it will copy out of
+        // `Data`, so check the size on disk first — an oversized file renamed
+        // `.gp5` is then refused without being read at all.
+        if format == .guitarPro,
+           let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > GuitarProParser.maximumFileSize {
+            throw GuitarProError.malformed(
+                name: url.lastPathComponent,
+                detail: "the file is too large (\(size) bytes; the limit is \(GuitarProParser.maximumFileSize))")
+        }
+
         let data: Data
         do {
             data = try Data(contentsOf: url, options: .mappedIfSafe)
         } catch {
             throw ImportError.unreadableFile(
                 name: url.lastPathComponent,
-                reason: error.localizedDescription)
+                // The import sheet shows this verbatim; strip the user's path.
+                reason: GuitarProParser.readFailureReason(error, url: url))
         }
 
         var midi: MIDISummary?
         if format == .midi {
             midi = try? MIDIImporter.analyze(data: data, name: url.lastPathComponent)
+        }
+
+        // Guitar Pro 5 (ban-9af.4): the parse is required, unlike MIDI. The
+        // header is where the title, artist and tuning come from, so a file
+        // that is not readable GP5 is refused with the parser's named error
+        // instead of becoming a row with nothing but a file name.
+        var guitarPro: GuitarProSummary?
+        if format == .guitarPro {
+            guitarPro = try GuitarProParser.analyze(data: data, name: url.lastPathComponent)
         }
 
         let relativePath = fileStore.relativePath(
@@ -222,7 +243,9 @@ actor ImportService {
             throw ImportError.storage(reason: error.localizedDescription)
         }
 
-        let details = metadata ?? ImportMetadata.from(fileName: url.lastPathComponent)
+        let details = metadata
+            ?? guitarPro?.importMetadata(fileName: url.lastPathComponent)
+            ?? ImportMetadata.from(fileName: url.lastPathComponent)
         let song = Song(
             title: details.title,
             artist: details.artist,

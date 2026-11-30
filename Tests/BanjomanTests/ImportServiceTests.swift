@@ -41,8 +41,13 @@ final class ImportServiceTests: XCTestCase {
     /// returns its URL — the parameter to a drop or file-picker selection.
     @discardableResult
     private func makeSourceFile(name: String, contents: String = "tablature-bytes") throws -> URL {
+        try makeSourceFile(name: name, contents: Data(contents.utf8))
+    }
+
+    @discardableResult
+    private func makeSourceFile(name: String, contents: Data) throws -> URL {
         let url = workspace.appendingPathComponent(name)
-        try Data(contents.utf8).write(to: url)
+        try contents.write(to: url)
         return url
     }
 
@@ -89,8 +94,6 @@ final class ImportServiceTests: XCTestCase {
             ("Roll.MIDI", "mid"),
             ("Roll.musicxml", "musicxml"),
             ("Roll.xml", "musicxml"),
-            ("Roll.gp5", "gp5"),
-            ("Roll.GPX", "gp5"),
             ("Roll.tef", "tef"),
         ]
         for (name, expected) in cases {
@@ -98,8 +101,23 @@ final class ImportServiceTests: XCTestCase {
             let song = try await service.importFile(at: source)
             XCTAssertEqual(song.fileFormat, expected, "wrong format for \(name)")
         }
+
+        // Guitar Pro files are parsed, so these use real .gp5 bytes — the
+        // format is detected from the content, so a `.GPX` name still records
+        // "gp5" (ban-9af.4).
+        let guitarProCases: [(String, String)] = [
+            ("Roll.gp5", GuitarProFixtures.fiveTen),
+            ("Roll.GPX", GuitarProFixtures.fiveZero),
+        ]
+        for (name, fixture) in guitarProCases {
+            let source = try makeSourceFile(name: name, contents: try GuitarProFixtures.data(fixture))
+            let song = try await service.importFile(at: source)
+            XCTAssertEqual(song.fileFormat, "gp5", "wrong format for \(name)")
+            XCTAssertEqual(song.title, "Fixture Reel")
+        }
+
         let rowCount = try await repository.count()
-        XCTAssertEqual(rowCount, cases.count)
+        XCTAssertEqual(rowCount, cases.count + guitarProCases.count)
     }
 
     // MARK: - Acceptance: duplicates are refused with a clear message

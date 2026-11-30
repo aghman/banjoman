@@ -12,6 +12,12 @@ struct BanjomanApp: App {
     @State private var selectedModule: Module = .dashboard
 
     init() {
+        // ban-9af.7: resolve the bundled SoundFont once, before any view
+        // exists, so the library's selection-driven load can never race the
+        // controls view's onAppear (review rev-20261130-021518-8000). Must sit
+        // above the database guard — it has no dependency on the store.
+        playbackModel.loadSoundFont()
+
         // Open (or create) the local GRDB store and run migrations before the
         // first window appears. Failures are logged, not fatal — the UI still
         // launches if the store cannot be opened.

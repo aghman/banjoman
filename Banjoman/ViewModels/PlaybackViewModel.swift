@@ -16,6 +16,19 @@ final class PlaybackViewModel {
     /// Length of the loaded file in seconds (0 when nothing is loaded). Filled
     /// from `AVMIDIPlayer.duration` on load, so it matches what will play.
     private(set) var duration: TimeInterval = 0
+    /// Position on the loaded file's timeline in seconds. Updated by load,
+    /// transport, ticks and seeks so the preview pane / full player (ban-9af.7)
+    /// can render and scrub even while stopped, where `state` carries no
+    /// position.
+    private(set) var position: TimeInterval = 0
+    /// Start of the loop range, seconds; `nil` when no loop is set
+    /// (ban-9af.7). Read-only outside: use `setLoopRange` / `markLoopStart`.
+    private(set) var loopStart: TimeInterval?
+    /// End of the loop range, seconds; the player wraps to `loopStart` when the
+    /// position reaches it. See `loopStart`.
+    private(set) var loopEnd: TimeInterval?
+    /// `true` when a complete loop range is set (both ends).
+    var isLoopActive: Bool { loopStart != nil && loopEnd != nil }
 
     /// Called when a playback session ends — stop, a new load, natural end —
     /// with the time actually spent playing. The app wires this to the practice
@@ -36,8 +49,6 @@ final class PlaybackViewModel {
     private var midiPlayer: AVMIDIPlayer?
     private var soundFontURL: URL?
     private var progressTimer: Timer?
-    private var loopStart: TimeInterval?
-    private var loopEnd: TimeInterval?
 
     // MARK: - Lifecycle
 
@@ -84,10 +95,12 @@ final class PlaybackViewModel {
             // The file's own timeline — ban-9af.2 requires the player to report
             // the imported duration, and this is the value playback runs on.
             duration = player.duration
+            position = 0
             state = .stopped
             errorMessage = nil
         } catch {
             duration = 0
+            position = 0
             errorMessage = "Failed to load track: \(error.localizedDescription)"
         }
     }
@@ -106,6 +119,7 @@ final class PlaybackViewModel {
         }
         startProgressTimer()
         beginPlaybackSegment()
+        position = player.currentPosition
         state = .playing(
             currentPosition: player.currentPosition,
             duration: player.duration
@@ -117,6 +131,7 @@ final class PlaybackViewModel {
         player.stop()
         stopProgressTimer()
         finishPlaybackSegment()
+        position = player.currentPosition
         state = .paused(
             currentPosition: player.currentPosition,
             duration: player.duration
@@ -134,6 +149,7 @@ final class PlaybackViewModel {
         }
         startProgressTimer()
         beginPlaybackSegment()
+        position = player.currentPosition
         state = .playing(
             currentPosition: player.currentPosition,
             duration: player.duration
@@ -149,6 +165,8 @@ final class PlaybackViewModel {
         midiPlayer = nil
         currentTrack = nil
         duration = 0
+        position = 0
+        clearLoop()
         state = .idle
     }
 
@@ -171,11 +189,36 @@ final class PlaybackViewModel {
         midiPlayer?.rate = Float(clamped)
     }
 
-    // MARK: - Loop
+    // MARK: - Loop (ban-9af.7)
 
+    /// Sets a loop range in seconds. Values are clamped to the loaded file's
+    /// timeline; a range whose ends collapse (`end <= start`) is rejected and
+    /// the previous range is kept, so a stray "B before A" never disables the
+    /// loop by accident. `clearLoop()` is the explicit off switch.
     func setLoopRange(start: TimeInterval, end: TimeInterval) {
-        loopStart = start
-        loopEnd = end
+        let upper = max(0, duration)
+        let clampedStart = min(max(0, start), upper)
+        let clampedEnd = min(max(0, end), upper)
+        guard clampedEnd > clampedStart else { return }
+        loopStart = clampedStart
+        loopEnd = clampedEnd
+    }
+
+    /// Makes the current position the loop start. Ignored when it would land
+    /// at or after an already-set loop end.
+    func markLoopStart() {
+        if let end = loopEnd, position >= end { return }
+        loopStart = position
+    }
+
+    /// Makes the current position the loop end. Ignored when it would land at
+    /// or before an already-set loop start. With no A marked yet the value is
+    /// stored as a pending end: nothing loops until `markLoopStart()` completes
+    /// the range, which keeps playback behavior identical to `isLoopActive`
+    /// and the UI readout.
+    func markLoopEnd() {
+        if let start = loopStart, position <= start { return }
+        loopEnd = position
     }
 
     func clearLoop() {
@@ -183,12 +226,38 @@ final class PlaybackViewModel {
         loopEnd = nil
     }
 
+    /// Pure boundary rule behind `tickProgress`: a position at or past the
+    /// loop end returns to the loop start. `nil` means "no wrap this tick".
+    /// A loop is only honored when BOTH ends are set, so the wrap outcome
+    /// always agrees with `isLoopActive` — a pending "B without A" is stored
+    /// for the next mark but must not silently rewind playback (review
+    /// rev-20261130-021200-7609). Extracted so the wrap can be tested without
+    /// running audio time.
+    static func wrappedPosition(_ position: TimeInterval,
+                                start: TimeInterval?,
+                                end: TimeInterval?) -> TimeInterval? {
+        guard let start, let end, position >= end else { return nil }
+        return start
+    }
+
     // MARK: - Seek
 
+    /// Jumps to `position` seconds (bounds-clamped) and publishes it, so the
+    /// progress bar follows the scrub even while stopped or paused, where the
+    /// 0.1 s tick is not running.
     func seek(to position: TimeInterval) {
         guard let player = midiPlayer else { return }
         let clamped = max(0, min(position, player.duration))
         player.currentPosition = clamped
+        self.position = clamped
+        switch state {
+        case .playing(_, let dur):
+            state = .playing(currentPosition: clamped, duration: dur)
+        case .paused(_, let dur):
+            state = .paused(currentPosition: clamped, duration: dur)
+        case .idle, .stopped:
+            break
+        }
     }
 
     // MARK: - Practice session timing (ban-02f.4)
@@ -243,15 +312,16 @@ final class PlaybackViewModel {
 
     private func tickProgress() {
         guard let player = midiPlayer, case .playing = state else { return }
-        let pos = player.currentPosition
+        var pos = player.currentPosition
         let dur = player.duration
 
         // Loop check
-        if let end = loopEnd, pos >= end {
-            let start = loopStart ?? 0
-            player.currentPosition = start
+        if let wrapped = Self.wrappedPosition(pos, start: loopStart, end: loopEnd) {
+            player.currentPosition = wrapped
+            pos = wrapped
         }
 
+        position = pos
         state = .playing(currentPosition: pos, duration: dur)
     }
 

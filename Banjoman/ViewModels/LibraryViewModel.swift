@@ -161,6 +161,25 @@ final class LibraryViewModel {
         apply()
     }
 
+    // MARK: - Preview / player wiring (ban-9af.7)
+
+    /// Loads the selected song into the app's `PlaybackViewModel` so the
+    /// preview pane and the full player run it. Called from the views when the
+    /// selection changes (`.task(id:)`), and safe to call repeatedly: a song
+    /// that is already the loaded track is left untouched — re-loading it
+    /// would rewind live playback.
+    ///
+    /// Clearing the selection (or a re-filter that drops the selected row)
+    /// stops the player, which also closes the practice session (ban-02f.4).
+    func loadSelectedTrack(into playback: PlaybackViewModel) async {
+        guard let song = selectedSong else {
+            if playback.currentTrack != nil { playback.stop() }
+            return
+        }
+        if let songID = song.id, playback.currentTrack?.id == songID { return }
+        await playback.load(track: Track(song: song))
+    }
+
     // MARK: - Observation control
 
     /// Points the list observation at the current filter (no-op when the

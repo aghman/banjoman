@@ -5,14 +5,17 @@ import SwiftUI
 /// empty states. Layout follows UI_WIREFRAMES.md §3; all browse logic lives in
 /// `LibraryViewModel` / `SongRepository` — this file is layout only.
 ///
-/// The right pane still hosts `PlaybackControlsView`; the real preview pane and
-/// double-click player are ban-9af.7's scope.
+/// ban-9af.7 wired the right pane: selecting a row loads the song into the
+/// app-owned `PlaybackViewModel` (`.task(id:)` → `loadSelectedTrack`), the
+/// pane shows metadata + a tab placeholder + the transport, and double-click
+/// (or "Open Player") pushes the full `TrackPlayerView`.
 struct LibraryView: View {
     let playbackModel: PlaybackViewModel
 
     @State private var model = LibraryViewModel.live()
     @State private var importModel = ImportViewModel.live()
     @State private var isImportSheetPresented = false
+    @State private var isPlayerPresented = false
 
     var body: some View {
         HSplitView {
@@ -26,6 +29,15 @@ struct LibraryView: View {
         .background(Color(hex: "1E1E1E"))
         .sheet(isPresented: $isImportSheetPresented) {
             ImportSheet(model: importModel)
+        }
+        // ban-9af.7: selecting a row loads it into the app-owned player; the
+        // task re-runs only when the selected song actually changes, and
+        // `loadSelectedTrack` no-ops when that track is already loaded.
+        .task(id: model.selectedSong?.id) {
+            await model.loadSelectedTrack(into: playbackModel)
+        }
+        .navigationDestination(isPresented: $isPlayerPresented) {
+            TrackPlayerView(playback: playbackModel)
         }
     }
 
@@ -137,6 +149,16 @@ struct LibraryView: View {
                 }
                 .tableStyle(.inset(alternatesRowBackgrounds: true))
                 .background(Color(hex: "1E1E1E"))
+                // Wireframes §3: double-click opens the full player. The table
+                // consumes single clicks for selection, so the double-tap is a
+                // simultaneous gesture; the preview pane's "Open Player"
+                // button is the explicit path.
+                .simultaneousGesture(
+                    TapGesture(count: 2).onEnded {
+                        if model.selectedSong != nil { isPlayerPresented = true }
+                    }
+                )
+                .accessibilityIdentifier("library.table")
                 .overlay(alignment: .center) {
                     if model.songsQuery.error != nil {
                         queryErrorPane
@@ -298,27 +320,14 @@ struct LibraryView: View {
         return "\(model.facets.songCount) songs"
     }
 
-    // MARK: - Preview pane (ban-9af.7 replaces this)
+    // MARK: - Preview pane (ban-9af.7)
 
     private var previewPane: some View {
-        VStack(spacing: 12) {
-            if let song = model.selectedSong {
-                Text(song.title)
-                    .font(.headline)
-                    .foregroundColor(Color(hex: "E6E6E6"))
-                if let artist = song.artist {
-                    Text(artist)
-                        .font(.subheadline)
-                        .foregroundColor(Color(hex: "9A9A9A"))
-                }
-                Divider()
-            }
-            PlaybackControlsView(model: playbackModel)
-            Spacer()
-        }
-        .padding(10)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color(hex: "1E1E1E"))
+        TrackPreviewPane(
+            song: model.selectedSong,
+            playback: playbackModel,
+            openPlayer: { isPlayerPresented = true }
+        )
     }
 }
 
