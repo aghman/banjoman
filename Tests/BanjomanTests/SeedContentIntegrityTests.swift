@@ -4,10 +4,12 @@ import XCTest
 /// Content-integrity checks on the bundled curriculum (ban-ex1).
 ///
 /// The seed file once carried a stray lowercase `i` at the start of 306 lines in
-/// 16 lessons (a bad edit round-trip), which broke tab/code lines and left
-/// `rolls/foward-roll-ariations` with an unbalanced fence. Three lessons also had
-/// an H1 that disagreed with `lessons.title`. Those are data defects, so the
-/// guard belongs here — parsing them correctly is `LessonMarkdownTests`' job.
+/// 17 lessons (a bad edit round-trip), which broke tab/code lines and left
+/// `rolls/foward-roll-ariations` with an unbalanced fence. Two lessons also had an
+/// H1 (or a title) that disagreed with the other — `bare-chords` shipped the
+/// misspelled title "Bare Chords" against the correct heading. Those are data
+/// defects, so the guard belongs here — parsing the content correctly is
+/// `LessonMarkdownTests`' job.
 final class SeedContentIntegrityTests: XCTestCase {
 
     private struct Seeded {
@@ -31,6 +33,16 @@ final class SeedContentIntegrityTests: XCTestCase {
         }
     }
 
+    /// The fence markers of a lesson, in reading order (` ``` ` or `~~~`).
+    private func fenceMarkers(in markdown: String) -> [String] {
+        markdown.components(separatedBy: "\n").compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") { return "```" }
+            if trimmed.hasPrefix("~~~") { return "~~~" }
+            return nil
+        }
+    }
+
     func testNoLessonLineBeginsWithAStrayI() async throws {
         for lesson in try await seededLessons() {
             let context = "\(lesson.module)/\(lesson.title)"
@@ -41,17 +53,26 @@ final class SeedContentIntegrityTests: XCTestCase {
         }
     }
 
+    /// Fences must pair *with their own marker*: a ` ``` ` opener "closed" by
+    /// `~~~` leaves the block open for `MarkdownDocument`, which would swallow the
+    /// rest of the lesson.
     func testEveryLessonFenceIsBalanced() async throws {
         for lesson in try await seededLessons() {
             let context = "\(lesson.module)/\(lesson.title)"
-            let fences = lesson.markdown
-                .components(separatedBy: "\n")
-                .filter { line in
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    return trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
-                }
-            XCTAssertEqual(fences.count % 2, 0,
-                           "\(context) has \(fences.count) fence markers (unbalanced)")
+            let markers = fenceMarkers(in: lesson.markdown)
+            XCTAssertEqual(markers.count % 2, 0, "\(context) has \(markers.count) fence markers (unbalanced)")
+
+            let backticks = markers.filter { $0 == "```" }.count
+            let tildes = markers.filter { $0 == "~~~" }.count
+            XCTAssertEqual(backticks % 2, 0, "\(context) has \(backticks) ``` markers")
+            XCTAssertEqual(tildes % 2, 0, "\(context) has \(tildes) ~~~ markers")
+
+            // Fences do not nest here, so the markers must alternate opener/closer
+            // and each pair must use the same marker.
+            for index in stride(from: 0, to: markers.count - 1, by: 2) {
+                XCTAssertEqual(markers[index], markers[index + 1],
+                               "\(context) fence #\(index / 2 + 1) opens \(markers[index]) and closes \(markers[index + 1])")
+            }
         }
     }
 
@@ -77,12 +98,11 @@ final class SeedContentIntegrityTests: XCTestCase {
         XCTAssertEqual(document.blocks.count, 1)
 
         for lesson in try await seededLessons() {
-            var open = false
-            for line in lesson.markdown.components(separatedBy: "\n") {
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { open.toggle() }
+            var open: String?
+            for marker in fenceMarkers(in: lesson.markdown) {
+                if open == marker { open = nil } else if open == nil { open = marker }
             }
-            XCTAssertFalse(open, "\(lesson.module)/\(lesson.title) leaves a fence open at end of document")
+            XCTAssertNil(open, "\(lesson.module)/\(lesson.title) leaves a fence open at end of document")
         }
     }
 }

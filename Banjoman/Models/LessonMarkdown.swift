@@ -36,9 +36,9 @@ enum MarkdownBlock: Equatable, Sendable {
 ///   raw HTML, an image) still reaches the screen as paragraph text, so unusual
 ///   or hand-edited content degrades into readable text rather than a blank
 ///   pane or a crash.
-/// - *An unterminated fence ends at the document.* CommonMark says the same, and
-///   one seeded lesson (`rolls/foward-roll-ariations`) has a mangled closing
-///   fence, so this path is exercised by real content, not just by tests.
+/// - *An unterminated fence ends at the document.* CommonMark says the same: the
+///   block closes at end of input, so hand-edited content can never leave the
+///   learner with a blank detail pane.
 ///
 /// Nested lists are flattened to one level and a blank line ends a list: the
 /// curriculum uses single-line items, and a flatter model keeps the renderer
