@@ -9,6 +9,8 @@ struct BanjomanApp: App {
     // Same reason for the Lessons hub: tab and module selection survive switching
     // sidebar modules (ban-02f.1).
     @State private var learningModel = LearningViewModel.live()
+    // Dashboard (ban-47e.1): app-owned so its observations survive module switches.
+    @State private var dashboardModel = DashboardViewModel.live()
     @State private var selectedModule: Module = .dashboard
 
     init() {
@@ -90,7 +92,11 @@ struct BanjomanApp: App {
     private var detailView: some View {
         switch selectedModule {
         case .dashboard:
-            DashboardView()
+            DashboardView(
+                model: dashboardModel,
+                onQuickTune: { selectedModule = .tuner },
+                onOpenLibrary: { selectedModule = .library },
+                onOpenLessons: { selectedModule = .lessons })
         case .tuner:
             TunerView()
         case .library:
@@ -104,20 +110,6 @@ struct BanjomanApp: App {
 }
 
 // MARK: - Placeholders
-
-struct DashboardView: View {
-    var body: some View {
-        VStack {
-            Text("Dashboard")
-                .font(.largeTitle)
-                .foregroundColor(Color(hex: "E6E6E6"))
-            Text("Practice summary, quick tune, recent imports")
-                .foregroundColor(Color(hex: "9A9A9A"))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: "1E1E1E"))
-    }
-}
 
 struct LessonsPlaceholderView: View {
     var body: some View {
