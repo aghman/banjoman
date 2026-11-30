@@ -37,10 +37,14 @@ final class TablatureTests: XCTestCase {
     // MARK: - Fixtures
 
     /// A Standard MIDI File: `notes` as quarter notes at `tempo` BPM starting
-    /// at beat 0, so note *n* sounds at `n * (60/tempo)` seconds.
+    /// at beat 0, so note *n* sounds at `n * (60/tempo)` seconds. When
+    /// `secondTempo` is given, a further tempo event is written at
+    /// `secondTempoBeat`, for tests that need a multi-tempo file.
     private func writeMIDI(
         notes: [UInt8],
         tempo: Double = 120,
+        secondTempo: Double? = nil,
+        secondTempoBeat: MusicTimeStamp = 4,
         to relativePath: String
     ) throws -> URL {
         var sequence: MusicSequence?
@@ -52,6 +56,10 @@ final class TablatureTests: XCTestCase {
         XCTAssertEqual(MusicSequenceGetTempoTrack(sequenceValue, &tempoTrack), noErr)
         if let tempoTrack {
             XCTAssertEqual(MusicTrackNewExtendedTempoEvent(tempoTrack, 0, tempo), noErr)
+            if let secondTempo {
+                XCTAssertEqual(MusicTrackNewExtendedTempoEvent(
+                    tempoTrack, secondTempoBeat, secondTempo), noErr)
+            }
         }
 
         var trackRef: MusicTrack?
@@ -280,6 +288,40 @@ final class TablatureTests: XCTestCase {
         XCTAssertEqual(document.secondsPerMeasure, 2, accuracy: 0.0001, "120 BPM")
     }
 
+    /// Round-4 security MAJOR: the tempo a file states is data, not a licence
+    /// to size per-frame work. A MIDI set-tempo event of usPQN = 1 means
+    /// 60,000,000 BPM; unclamped, a bar is 4 microseconds long and
+    /// `measureMarks` walks tens of millions of entries on the main actor
+    /// every frame. Spacing must clamp to the plausible range instead.
+    func testAbsurdFileTempoIsClampedToPlausibleBarSpacing() {
+        let notes = (0..<8).map {
+            PlayAlongNote(midiNote: 62, start: Double($0) * 0.5, duration: 0.4)
+        }
+        let fastest = TablatureBuilder.document(
+            from: notes, tuning: .openG, tempo: 60_000_000, duration: 250)
+        XCTAssertEqual(fastest.secondsPerMeasure, 0.48, accuracy: 0.0001,
+                       "60M BPM clamps to maximumTempo (500 BPM), not 4 µs bars")
+        XCTAssertEqual(fastest.measureMarks.count, 520,
+                       "250 s of music is 520 bar lines, not 62.5 million")
+
+        let slowest = TablatureBuilder.document(
+            from: notes, tuning: .openG, tempo: 1e-9, duration: 250)
+        XCTAssertEqual(slowest.secondsPerMeasure, 12, accuracy: 0.0001,
+                       "a sub-audible tempo clamps up to minimumTempo (20 BPM)")
+    }
+
+    /// The other file-controlled factor: a document with an outlandish
+    /// duration still emits at most `maximumMeasureMarks` bar lines, so one
+    /// frame costs O(cap) whatever the bytes claim.
+    func testMeasureMarksCountIsCapped() {
+        let document = TablatureBuilder.document(
+            from: [PlayAlongNote(midiNote: 62, start: 0, duration: 0.5)],
+            tuning: .openG,
+            tempo: TablatureBuilder.maximumTempo,
+            duration: 10_000_000)
+        XCTAssertEqual(document.measureMarks.count, TablatureDocument.maximumMeasureMarks)
+    }
+
     /// Six voices, five strings: the surplus is counted, never printed as a
     /// second note on a string that is already sounding.
     func testChordWithMoreVoicesThanStringsIsCountedNotDoubleBooked() {
@@ -455,6 +497,33 @@ final class TablatureTests: XCTestCase {
             XCTAssertEqual(mark.truncatingRemainder(dividingBy: 2), 0, accuracy: 0.0001,
                            "every bar line lands on a bar boundary")
         }
+    }
+
+    /// End-to-end regression for the round-4 finding on the untrusted path:
+    /// a real Standard MIDI File whose FIRST tempo event is the crafted
+    /// 60,000,000 BPM (usPQN = 1) and whose normal 120 BPM arrives at beat 1,
+    /// so the music stays musical while `initialTempo` is absurd — exactly
+    /// what the reviewer described. Parsed through the same CoreAudio reader
+    /// the app uses; before the clamp this document carried ~500,000 bar
+    /// lines recomputed per frame.
+    func testTwoTempoMIDIFileStaysBounded() throws {
+        let url = try writeMIDI(
+            notes: [60, 62, 64, 67],
+            tempo: 60_000_000,
+            secondTempo: 120,
+            secondTempoBeat: 1,
+            to: "two-tempos.mid")
+        let document = try TablatureDocument.midi(
+            data: try Data(contentsOf: url), name: "two-tempos.mid", tuning: .openG)
+
+        XCTAssertEqual(document.notes.count, 4, "the notes still fret normally")
+        XCTAssertGreaterThan(document.duration, 1,
+                             "the later tempo keeps the file musically timed")
+        XCTAssertEqual(document.secondsPerMeasure, 0.48, accuracy: 0.0001,
+                       "the absurd first tempo never reaches the layout")
+        XCTAssertLessThanOrEqual(
+            document.measureMarks.count, TablatureDocument.maximumMeasureMarks,
+            "bar lines stay bounded whatever the file claims")
     }
 
     // MARK: - Real MIDI file
@@ -738,6 +807,25 @@ final class TablatureTests: XCTestCase {
         let message = model.errorMessage
         XCTAssertNotNil(message)
         XCTAssertTrue(message?.contains("not inside the library folder") == true, message ?? "nil")
+    }
+
+    /// Round-4 security MINOR: a stored path can be lexically inside
+    /// Documents and still be a symlink pointing out of it, so the
+    /// containment check runs after symlink resolution, not after `..`
+    /// folding alone.
+    @MainActor
+    func testSymlinkEscapingDocumentsIsRefused() async throws {
+        let outside = try writeMIDI(notes: [62], to: "../leaky-real.mid")
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        let link = workspace.appendingPathComponent("Imports/songs/leaky.mid")
+        try fileManager.createSymbolicLink(at: link, withDestinationURL: outside)
+
+        let model = TablatureViewModel(documentsDirectory: workspace)
+        await model.load(track: track(filePath: "Imports/songs/leaky.mid", id: 67))
+
+        XCTAssertNil(model.document, "following a symlink out of the library is still an escape")
+        XCTAssertTrue(model.errorMessage?.contains("not inside the library folder") == true,
+                      model.errorMessage ?? "nil")
     }
 
     // MARK: - Player integration

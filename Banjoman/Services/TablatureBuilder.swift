@@ -54,13 +54,29 @@ enum TablatureBuilder {
     /// walk note-by-note on the user's behalf.
     static let maximumFileSize = 16 << 20
 
+    /// Plausible BPM range the bar-line spacing will accept from a file.
+    ///
+    /// The tempo is file data: a MIDI set-tempo event is 3-byte microseconds
+    /// per quarter note, so its BPM can legitimately span 60…60,000,000
+    /// (usPQN = 1 is the extreme). Nothing downstream may scale per-frame
+    /// work by that value — the ban-3pc.1 round-4 security review showed an
+    /// unclamped absurd tempo turns `measureMarks` into a 62-million-entry
+    /// walk recomputed on the main actor each frame (UI freeze / jetsam from
+    /// an imported file). Clamping to a musical range bounds the spacing;
+    /// `TablatureDocument.maximumMeasureMarks` bounds the count as well,
+    /// because the duration is file data too.
+    static let minimumTempo: Double = 20
+    static let maximumTempo: Double = 500
+
     /// Builds tab from note events.
     ///
     /// - Parameters:
     ///   - notes: parsed MIDI notes, any order; they are sorted here.
     ///   - tuning: the banjo tuning to fret against (Open G by default).
     ///   - tempo: beats per minute used for bar lines; non-positive values
-    ///     fall back to `MIDIImporter.defaultTempo`.
+    ///     fall back to `MIDIImporter.defaultTempo`, and the result is clamped
+    ///     to `minimumTempo…maximumTempo` so file data cannot choose the cost
+    ///     of a frame.
     ///   - duration: document length in seconds. When shorter than the last
     ///     note's end, the note end wins so nothing renders off the right edge.
     static func document(
@@ -72,7 +88,8 @@ enum TablatureBuilder {
         let sorted = notes.sorted {
             $0.start == $1.start ? $0.midiNote < $1.midiNote : $0.start < $1.start
         }
-        let safeTempo = tempo > 0 ? tempo : MIDIImporter.defaultTempo
+        let rawTempo = tempo > 0 ? tempo : MIDIImporter.defaultTempo
+        let safeTempo = min(max(rawTempo, Self.minimumTempo), Self.maximumTempo)
         let secondsPerMeasure = Double(beatsPerMeasure) * 60.0 / safeTempo
 
         var fretted: [TablatureNote] = []

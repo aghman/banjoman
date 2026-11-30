@@ -118,10 +118,18 @@ final class TablatureViewModel {
     /// `appendingPathComponent` happily resolves `../`, and the value comes from
     /// a database row; standardizing and checking the prefix is what keeps the
     /// tab reader inside the library folder if a row is ever edited by hand or
-    /// arrives from a synced store.
+    /// arrives from a synced store. The check runs after symlink resolution
+    /// (ban-3pc.1 round-4 review, MINOR): a path can be lexically inside the
+    /// folder and still be a link that points out of it, and
+    /// `standardizedFileURL` only folds `..` textually.
     private func resolvedURL(for track: Track) -> URL? {
-        let root = documentsDirectory.standardizedFileURL
-        let candidate = root.appendingPathComponent(track.filePath).standardizedFileURL
+        let root = documentsDirectory
+            .standardizedFileURL
+            .resolvingSymlinksInPath()
+        let candidate = root
+            .appendingPathComponent(track.filePath)
+            .standardizedFileURL
+            .resolvingSymlinksInPath()
         let basePath = root.path.hasSuffix("/") ? root.path : root.path + "/"
         guard candidate.path.hasPrefix(basePath) else { return nil }
         return candidate

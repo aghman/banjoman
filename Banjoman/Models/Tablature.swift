@@ -60,12 +60,23 @@ struct TablatureDocument: Equatable, Sendable {
         notes.filter { $0.time <= time && time < $0.endTime }
     }
 
+    /// Most bar lines one document will emit.
+    ///
+    /// Both bounds of the walk below are file data: a crafted MIDI combines a
+    /// near-zero bar length with a huge duration, and `measureMarks` feeds a
+    /// per-frame render pass. The tempo clamp in `TablatureBuilder` keeps the
+    /// spacing plausible; this cap keeps the *count* finite even for a
+    /// document constructed directly or carrying an outlandish duration, so
+    /// one imported file cannot pin the main actor (ban-3pc.1 round-4 review,
+    /// MAJOR). 2048 covers hours of real music at the fastest clamped tempo.
+    static let maximumMeasureMarks = 2048
+
     /// Times at which a bar line is drawn, `0` excluded.
     var measureMarks: [TimeInterval] {
         guard secondsPerMeasure > 0, duration > secondsPerMeasure else { return [] }
         var marks: [TimeInterval] = []
         var mark = secondsPerMeasure
-        while mark < duration - 0.0001 {
+        while mark < duration - 0.0001, marks.count < Self.maximumMeasureMarks {
             marks.append(mark)
             mark += secondsPerMeasure
         }
