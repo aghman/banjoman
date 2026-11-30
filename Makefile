@@ -83,6 +83,7 @@ app: build
 	cp $(BINARY) $(APP_DIR)/Contents/MacOS/Banjoman
 	mkdir -p $(APP_DIR)/Contents/Resources
 	cp -f Banjoman/Resources/AppIcon.icns $(APP_DIR)/Contents/Resources/AppIcon.icns
+	cp -rf $(PRODUCTS)/Banjoman_Banjoman.bundle $(APP_DIR)/Contents/Resources/
 	@echo '<?xml version="1.0" encoding="UTF-8"?>'              > $(PLIST)
 	@echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' >> $(PLIST)
 	@echo '<plist version="1.0">'                               >> $(PLIST)
@@ -103,7 +104,7 @@ app: build
 	@echo '    <true/>'                                          >> $(PLIST)
 	@echo '    <key>NSMicrophoneUsageDescription</key>'          >> $(PLIST)
 	@echo '    <string>Banjoman needs microphone access for the tuner.</string>' >> $(PLIST)
-	@echo '    <key>CFBundleIconName</key>'                      >> $(PLIST)
+	@echo '    <key>CFBundleIconFile</key>'                      >> $(PLIST)
 	@echo '    <string>AppIcon</string>'                        >> $(PLIST)
 	@echo '</dict>'                                              >> $(PLIST)
 	@echo '</plist>'                                             >> $(PLIST)

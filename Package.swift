@@ -17,7 +17,7 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             path: "Banjoman",
-            resources: [.copy("Data/Seed/seed_data.json"), .copy("Resources/GeneralUser GS.sf2"), .copy("Resources/AppIcon.icns")]
+            resources: [.copy("Data/Seed/seed_data.json"), .copy("Resources/GeneralUser GS.sf2")]
         ),
         .testTarget(
             name: "BanjomanTests",

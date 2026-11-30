@@ -30,12 +30,5 @@ final class ReleasePackagingTests: XCTestCase {
         let attrs = try FileManager.default.attributesOfItem(atPath: iconPath.path)
         let size = attrs[.size] as? NSNumber ?? 0
         XCTAssertGreaterThan(size.intValue, 0, "App icon should not be empty")
-        let packagePath = URL(fileURLWithPath: #file)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Package.swift")
-        let pkg = try String(contentsOf: packagePath, encoding: .utf8)
-        XCTAssertTrue(pkg.contains("AppIcon.icns"), "Package.swift should reference AppIcon.icns")
     }
 }
