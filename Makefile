@@ -2,11 +2,12 @@
 # Requires Xcode 16+ (swift build alone won't work — SwiftUI macros need Xcode)
 
 DERIVED   ?= .build/derivedData
-PRODUCTS  := $(DERIVED)/Build/Products/Debug
+CONFIG    ?= Debug
+PRODUCTS  := $(DERIVED)/Build/Products/$(CONFIG)
 BINARY    := $(PRODUCTS)/Banjoman
 SCHEME    := Banjoman
 DEST      := 'platform=macOS'
-XCBUILD   := xcodebuild -scheme $(SCHEME) -configuration Debug -derivedDataPath $(DERIVED) -destination $(DEST)
+XCBUILD   := xcodebuild -scheme $(SCHEME) -configuration $(CONFIG) -derivedDataPath $(DERIVED) -destination $(DEST)
 VERSION   ?= 0.1.0
 BUILD_NUM ?= 1
 BUNDLE_ID ?= com.banjoman.app
@@ -123,15 +124,23 @@ DMG_NAME := Banjoman-$(VERSION).dmg
 
 package: app
 	@echo "📦 Packaging $(APP_NAME) version $(VERSION)…"
-	@echo "   Code signing skipped (SIGN_IDENTITY=$(SIGN_IDENTITY))"
-	@echo "   Notarization skipped (requires Apple credentials)"
+	@codesign --force --deep --sign "-" "$(APP_DIR)" && echo "   Code signing: adhoc (SIGN_IDENTITY=$(SIGN_IDENTITY))" || (echo "   Code signing failed" && exit 1)
+	@echo "   Notarization requires Apple credentials; run 'make notarize' to attempt"
 	@echo "✅ Package ready at $(APP_DIR)"
+
+notarize: package
+	@if [ -z "$(NOTARIZE_KEYCHAIN)" ] || [ "$(NOTARIZE_KEYCHAIN)" = "-" ]; then echo "Notarization skipped: NOTARIZE_KEYCHAIN not set" && exit 1; fi
+	@echo "Notarization step placeholder — requires Apple credentials and notarytool"
+	@exit 1
 
 dmg: package
 	@echo "💿 Creating DMG $(DMG_NAME)…"
-	@mkdir -p $(PRODUCTS)/dmg
-	@hdiutil create -volname "Banjoman $(VERSION)" -srcfolder $(APP_DIR) -ov -format UDZO $(PRODUCTS)/dmg/$(DMG_NAME)
-	@echo "✅ DMG created"
+	@mkdir -p dist
+	@hdiutil create -volname "Banjoman $(VERSION)" -srcfolder $(APP_DIR) -ov -format UDZO dist/$(DMG_NAME)
+	@echo "✅ DMG created at dist/$(DMG_NAME)"
 
-release: build package dmg
+release:
+	$(MAKE) build CONFIG=Release DERIVED=$(DERIVED)
+	$(MAKE) package CONFIG=Release DERIVED=$(DERIVED)
+	$(MAKE) dmg CONFIG=Release DERIVED=$(DERIVED)
 	@echo "🚀 Release artifacts prepared"
