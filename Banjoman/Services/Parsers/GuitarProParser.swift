@@ -25,7 +25,9 @@ struct GuitarProTrack: Sendable, Equatable {
     /// highest-pitched string first (so a 5-string banjo reads
     /// `[D4, B3, G3, D3, G4]` — the 5th drone string comes last).
     let tuning: [Int]
-    /// Drum track (`1` in the track flags).
+    /// Drum track: `1` in the track flags, or General MIDI's percussion
+    /// channel (10 — index 9). Guitar Pro writes both; a score authored with
+    /// the drum kit on a non-default channel only carries the channel.
     let isPercussion: Bool
     /// The track is flagged as a banjo (`0x04` in the track flags).
     let isBanjo: Bool
@@ -41,13 +43,16 @@ struct GuitarProTrack: Sendable, Equatable {
     /// A tuning preset name from `Tuning.presets` when the open strings match
     /// one exactly (e.g. `"Open G"`), otherwise the note names.
     ///
-    /// The compare is pitch-set based, so the 5th drone string may sit
-    /// anywhere in the file's string order.
+    /// The compare is order-insensitive, so the 5th drone string may sit
+    /// anywhere in the file's string order, but it is count-sensitive: a
+    /// 6-string guitar score on `D B G D G D` (the same pitch set as a 5-string
+    /// banjo plus a low D) is not labelled "Open G".
     var tuningLabel: String {
         guard !tuning.isEmpty else { return "" }
-        let pitches = Set(tuning)
+        let pitches = tuning.sorted()
         if let preset = Tuning.presets.first(where: { preset in
-            Set(preset.strings.map(Self.midiNote(for:))).sorted() == pitches.sorted()
+            preset.strings.count == stringCount
+                && preset.strings.map(Self.midiNote(for:)).sorted() == pitches
         }) {
             return preset.name
         }
@@ -95,10 +100,16 @@ struct GuitarProSummary: Sendable, Equatable {
 
     var trackNames: [String] { tracks.map(\.name) }
 
-    /// The first track that has strings — the one whose tuning describes the
-    /// song on the library row.
+    /// The track whose tuning describes the song on the library row.
+    ///
+    /// Percussion tracks are skipped: a score with the drum kit listed first
+    /// would otherwise record the kit's MIDI keys ("C2 D2 F#2 …") as the song
+    /// tuning. An all-percussion score still falls back to its first track so
+    /// the row has a name.
     var primaryTrack: GuitarProTrack? {
-        tracks.first { !$0.tuning.isEmpty } ?? tracks.first
+        tracks.first { !$0.isPercussion && !$0.tuning.isEmpty }
+            ?? tracks.first { !$0.isPercussion }
+            ?? tracks.first
     }
 
     /// Library metadata for the `songs` row. An empty title in the file falls
@@ -107,7 +118,9 @@ struct GuitarProSummary: Sendable, Equatable {
         let fallback = ImportMetadata.from(fileName: fileName)
         let fileTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let fileArtist = artist?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let tuning = primaryTrack.map(\.tuningLabel)
+        // A drum kit's "tuning" is a key map, not a tuning, so it is never
+        // written to the library row.
+        let tuning = primaryTrack.flatMap { $0.isPercussion ? nil : $0.tuningLabel }
         let scoreArtist = fileArtist.flatMap { $0.isEmpty ? nil : $0 }
         return ImportMetadata(
             title: fileTitle.isEmpty ? fallback.title : fileTitle,
@@ -182,7 +195,7 @@ enum GuitarProParser {
         } catch {
             throw GuitarProError.unreadable(
                 name: url.lastPathComponent,
-                reason: Self.readFailureReason(error, url: url))
+                reason: ReadFailureText.describe(error, url: url))
         }
         return try analyze(data: data, name: url.lastPathComponent)
     }
@@ -347,7 +360,7 @@ enum GuitarProParser {
                 if stringIndex < stringCount { tuning.append(note) }
             }
             _ = try reader.i32()                          // MIDI port
-            _ = try reader.i32()                          // MIDI channel
+            let midiChannel = try reader.i32()            // MIDI channel (0-based)
             _ = try reader.i32()                          // effect channel
             // Display-only instrument geometry: clamp instead of trusting the
             // file, so a crafted header cannot put 4 billion frets on a row.
@@ -378,7 +391,9 @@ enum GuitarProParser {
                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                 stringCount: stringCount,
                 tuning: tuning,
-                isPercussion: flags & 0x01 != 0,
+                // Either signal marks a drum track: the flag most files set,
+                // or channel 10 (index 9), where General MIDI keeps percussion.
+                isPercussion: flags & 0x01 != 0 || midiChannel == 9,
                 isBanjo: flags & 0x04 != 0,
                 fretCount: fretCount,
                 capo: capo))
@@ -413,19 +428,6 @@ enum GuitarProParser {
     /// Largest file the parser will copy out of `Data`. Guitar Pro 5 scores are
     /// tiny; this bounds the cost of a non-GP5 file renamed `.gp5`.
     static let maximumFileSize = 64 << 20
-
-    /// A read failure without the user's directory layout in it: the import
-    /// sheet shows this verbatim, so only the file name is meaningful.
-    /// `ImportService` uses it for the same reason.
-    static func readFailureReason(_ error: Error, url: URL) -> String {
-        var reason = error.localizedDescription
-        let directory = url.deletingLastPathComponent().path
-        if !directory.isEmpty {
-            reason = reason.replacingOccurrences(of: directory, with: "")
-        }
-        reason = reason.trimmingCharacters(in: CharacterSet(charactersIn: " /:"))
-        return reason.isEmpty ? "the file could not be read" : reason
-    }
 
     // MARK: - Byte reader
 

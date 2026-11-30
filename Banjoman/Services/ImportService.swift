@@ -210,7 +210,7 @@ actor ImportService {
             throw ImportError.unreadableFile(
                 name: url.lastPathComponent,
                 // The import sheet shows this verbatim; strip the user's path.
-                reason: GuitarProParser.readFailureReason(error, url: url))
+                reason: ReadFailureText.describe(error, url: url))
         }
 
         var midi: MIDISummary?

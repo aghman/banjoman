@@ -36,6 +36,12 @@ struct TrackPreviewPane: View {
             .disabled(playback.currentTrack == nil)
             .accessibilityIdentifier("preview.openPlayer")
 
+            if let notice = playback.previewNotice {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundColor(Color(hex: "9A9A9A"))
+                    .accessibilityIdentifier("preview.notice")
+            }
             if let message = playback.errorMessage {
                 Text(message)
                     .font(.caption)

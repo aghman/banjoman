@@ -173,11 +173,21 @@ final class LibraryViewModel {
     /// stops the player, which also closes the practice session (ban-02f.4).
     func loadSelectedTrack(into playback: PlaybackViewModel) async {
         guard let song = selectedSong else {
+            playback.setPreviewNotice(nil)
             if playback.currentTrack != nil { playback.stop() }
             return
         }
         if let songID = song.id, playback.currentTrack?.id == songID { return }
-        await playback.load(track: Track(song: song))
+        let track = Track(song: song)
+        // Only MIDI renders through AVMIDIPlayer; other formats import fine
+        // but have no preview pipeline yet, so show a neutral notice instead
+        // of a raw CoreAudio failure in red (review MINOR).
+        guard track.fileType == .midi else {
+            playback.stop()
+            playback.setPreviewNotice("Preview not available for \((song.fileFormat ?? track.fileType.rawValue).uppercased()) files yet — MIDI only.")
+            return
+        }
+        await playback.load(track: track)
     }
 
     // MARK: - Observation control

@@ -5,7 +5,9 @@ import Foundation
 /// `rawValue` is the canonical value written to `songs.file_format`:
 /// `"tef"`, `"musicxml"`, `"gp5"`, `"mid"` (see ARCHITECTURE.md). Guitar Pro
 /// files keep their own extension on disk (`Catalog.gpx` stays `.gpx`) but
-/// both `.gp5` and `.gpx` record `"gp5"` as the format.
+/// `.gp5`, `.gpx` and `.gp` all record `"gp5"` as the format — the parser then
+/// decides from the content whether the bytes are readable GP5 or a newer
+/// Guitar Pro container it refuses with a named error.
 enum ImportFormat: String, CaseIterable, Sendable {
     case tef
     case musicXML = "musicxml"
@@ -17,7 +19,7 @@ enum ImportFormat: String, CaseIterable, Sendable {
         switch self {
         case .tef: return ["tef"]
         case .musicXML: return ["musicxml", "xml"]
-        case .guitarPro: return ["gp5", "gpx"]
+        case .guitarPro: return ["gp5", "gpx", "gp"]
         case .midi: return ["mid", "midi"]
         }
     }
@@ -46,6 +48,6 @@ enum ImportFormat: String, CaseIterable, Sendable {
 
     /// One line naming the accepted formats, used in error and helper text.
     static var supportedDescription: String {
-        ".tef, .musicxml, .gp5, .mid"
+        ".tef, .musicxml, .gp5, .gp, .mid"
     }
 }

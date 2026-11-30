@@ -43,6 +43,7 @@ struct TrackPlayerView: View {
         .background(Color(hex: "1E1E1E"))
         .accessibilityIdentifier("trackPlayer")
         .onAppear {
+            playback.markPlayerPresented()
             playback.loadSoundFont()
         }
     }

@@ -1,4 +1,6 @@
 import XCTest
+import AppKit
+import SwiftUI
 import GRDB
 @testable import Banjoman
 
@@ -436,5 +438,137 @@ final class TrackPreviewPlaybackTests: XCTestCase {
         while Date() < until {
             RunLoop.main.run(mode: .default, before: until)
         }
+    }
+
+    /// Box to shuttle one result out of a `Task` without data-race capture.
+    private final class Box<T> { var value: T? }
+
+    // MARK: - XCTest memory-checker workaround (hosted-window test)
+    //
+    // Xcode's XCTest memory checker crashes this host (macOS 27 beta +
+    // Xcode 26 toolchain): its scope walk shells out to the memorygraph
+    // helper, `fopen` fails, and the parser dereferences garbage (SIGSEGV in
+    // `-[XCTMemoryChecker _assertInvalidObjectsDeallocatedAfterScope:]`) —
+    // killing the whole xctest runner. It only misbehaves when objects
+    // allocated inside a test scope are freed during/after it, so the
+    // window-hosting test keeps its view graph ALLOCATED for the lifetime of
+    // the process (see `staticRetainedWindows`): nothing freed → nothing to
+    // walk → no crash, and no framework internals are patched. One leaked
+    // 1100x700 offscreen window in a test process is inert; every assertion
+    // below still runs.
+
+    private static var staticRetainedState: [AnyObject] = []
+
+    /// Runs an async main-actor closure from a *synchronous* test by pumping
+    /// the main run loop until it finishes. The full-player presentation test
+    /// has to be synchronous: an `async` XCTest method already waits on the
+    /// main thread via `XCTWaiter`, and a hosted `NSWindow` re-entering the
+    /// run loop from there crashed that waiter (SIGSEGV in
+    /// `_synchronouslyWaitForTimeInterval:`) — the pattern this replaces.
+    private func runMain<T>(
+        _ body: @escaping @MainActor () async throws -> T
+    ) throws -> T {
+        let box = Box<Result<T, Error>>()
+        let semaphore = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            do { box.value = .success(try await body()) }
+            catch { box.value = .failure(error) }
+            semaphore.signal()
+        }
+        while true {
+            if case DispatchTimeoutResult.success = semaphore.wait(timeout: .now() + 0.01) {
+                break
+            }
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
+        }
+        return try box.value!.get()
+    }
+
+    // MARK: - Full player presentation (review rev-20261130-025212-2116)
+
+    /// Hosts the REAL `LibraryView` inside the same `NavigationSplitView`
+    /// detail column the app uses, writes the presentation state exactly the
+    /// way the "Open Player" button and the row double-click do, and asserts
+    /// `TrackPlayerView`'s `onAppear` actually fires. The original wiring
+    /// attached `.navigationDestination(isPresented:)` with no stack above it,
+    /// which SwiftUI treats as "target the next column" — there is none after
+    /// the detail column, so the destination was inert while every non-hosted
+    /// test stayed green.
+    @MainActor
+    func testOpenPlayerPresentationActuallyPushesPlayer() throws {
+        let song = try runMain {
+            try await self.addSong(title: "Cripple Creek", path: "Imports/songs/cripple.mid")
+        }
+        let model = LibraryViewModel(repository: repository)
+        let playback = makePlayback()
+        try runMain { await self.waitUntil { model.tracks.count == 1 } }
+        model.selectedSongID = try XCTUnwrap(song.id)
+        try runMain { await model.loadSelectedTrack(into: playback) }
+        XCTAssertEqual(playback.playerViewAppearances, 0)
+
+        let presentation = PlayerPresentation()
+        let root = NavigationSplitView {
+            Text("sidebar")
+        } detail: {
+            LibraryView(playbackModel: playback, model: model, presentation: presentation)
+        }
+        let hosting = NSHostingView(rootView: root)
+        hosting.frame = NSRect(x: 0, y: 0, width: 1100, height: 700)
+        let window = NSWindow(contentRect: hosting.frame,
+                              styleMask: [.titled, .resizable],
+                              backing: .buffered, defer: false)
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        // Keep the whole graph allocated for the life of the process — the
+        // host's XCTest memory checker crashes when in-scope objects are
+        // freed (see the MARK comment above). Deliberate, documented "leak".
+        let retained: [AnyObject] = [window, hosting, presentation, model, playback]
+        Self.staticRetainedState.append(contentsOf: retained)
+
+        pumpMainLoop(for: 0.5)
+        XCTAssertEqual(playback.playerViewAppearances, 0,
+                       "the player must not present itself before the user asks")
+
+        // The state write the buttons make (LibraryView "Open Player" /
+        // double-click): `presentation.isShown = true`.
+        presentation.isShown = true
+
+        let deadline = Date().addingTimeInterval(3)
+        while playback.playerViewAppearances == 0 && Date() < deadline {
+            pumpMainLoop(for: 0.1)
+        }
+        XCTAssertEqual(playback.playerViewAppearances, 1,
+                       "TrackPlayerView must actually be pushed over the library detail column")
+    }
+
+    // MARK: - Non-MIDI selection (review MINOR)
+
+    /// A `.gp5` row has no AVMIDIPlayer pipeline yet; selecting it must show a
+    /// neutral "not available" notice instead of throwing the file at
+    /// `AVMIDIPlayer` and surfacing a raw CoreAudio failure in red.
+    @MainActor
+    func testNonMIDISongShowsNeutralNoticeNotCoreAudioError() async throws {
+        let song = try await repository.add(Song(
+            title: "Salty Dog",
+            filePath: "Imports/songs/salty.gp5",
+            fileFormat: "gp5"))
+        let model = LibraryViewModel(repository: repository)
+        let playback = makePlayback()
+        await waitUntil { model.tracks.count == 1 }
+
+        model.selectedSongID = try XCTUnwrap(song.id)
+        await model.loadSelectedTrack(into: playback)
+
+        XCTAssertNil(playback.currentTrack,
+                     "no AVMIDIPlayer load may be attempted for a Guitar Pro row")
+        let notice = try XCTUnwrap(playback.previewNotice)
+        XCTAssertTrue(notice.contains("GP5"), "notice must name the format: \(notice)")
+        XCTAssertNil(playback.errorMessage,
+                     "an unsupported format is not a load failure — no red error")
+
+        // Clearing the selection clears the notice too.
+        model.selectedSongID = nil
+        await model.loadSelectedTrack(into: playback)
+        XCTAssertNil(playback.previewNotice)
     }
 }

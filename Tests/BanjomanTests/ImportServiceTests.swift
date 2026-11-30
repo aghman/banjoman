@@ -179,7 +179,7 @@ final class ImportServiceTests: XCTestCase {
         } catch let error as ImportError {
             XCTAssertEqual(error, .unsupportedFormat(fileExtension: "txt"))
             let message = try XCTUnwrap(error.errorDescription)
-            XCTAssertTrue(message.contains(".tef, .musicxml, .gp5, .mid"), message)
+            XCTAssertTrue(message.contains(".tef, .musicxml, .gp5, .gp, .mid"), message)
         }
 
         let rowCount = try await repository.count()
@@ -242,13 +242,13 @@ final class ImportServiceTests: XCTestCase {
         XCTAssertEqual(report.imported.map(\.song.title), ["Second"])
         XCTAssertEqual(report.duplicates.map(\.existingTitle), ["First"])
         XCTAssertEqual(report.failures.count, 1)
-        XCTAssertTrue(report.failures[0].message.contains(".tef, .musicxml, .gp5, .mid"))
+        XCTAssertTrue(report.failures[0].message.contains(".tef, .musicxml, .gp5, .gp, .mid"))
         let rowCount = try await repository.count()
         XCTAssertEqual(rowCount, 2)
         XCTAssertEqual(report.summary,
                        "Imported “Second”. Skipped “First” — already in your library. "
                        + "1 file could not be imported: “txt” files cannot be imported. "
-                       + "Supported formats: .tef, .musicxml, .gp5, .mid.")
+                       + "Supported formats: .tef, .musicxml, .gp5, .gp, .mid.")
     }
 
     func testEmptyBatchProducesAnEmptyReport() async throws {

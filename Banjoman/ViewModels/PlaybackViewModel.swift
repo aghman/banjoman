@@ -13,6 +13,17 @@ final class PlaybackViewModel {
     private(set) var tempo: Double = 1.0           // 0.5…2.0× rate
     private(set) var currentTrack: Track?
     private(set) var errorMessage: String?
+    /// Library-side notice for selections the player cannot render yet, e.g. a
+    /// `.gp5` row while tab preview is unbuilt (ban-9af.7 review
+    /// rev-20261130-025212-2116, MINOR). Rendered muted, unlike `errorMessage`,
+    /// which is a real failure. Cleared by `stop()` and by a successful load.
+    private(set) var previewNotice: String?
+    /// How many times the full player view has actually appeared
+    /// (`TrackPlayerView.onAppear`). Presentation is otherwise invisible to the
+    /// model, which is exactly how the inert `navigationDestination` shipped
+    /// green past the view tests (review rev-20261130-025212-2116, MAJOR); this
+    /// counter lets a hosted-view test assert the destination really pushed.
+    private(set) var playerViewAppearances = 0
     /// Length of the loaded file in seconds (0 when nothing is loaded). Filled
     /// from `AVMIDIPlayer.duration` on load, so it matches what will play.
     private(set) var duration: TimeInterval = 0
@@ -166,8 +177,21 @@ final class PlaybackViewModel {
         currentTrack = nil
         duration = 0
         position = 0
+        previewNotice = nil
         clearLoop()
         state = .idle
+    }
+
+    /// Records a muted "not previewable yet" notice (ban-9af.7 review MINOR).
+    /// `nil` clears it. A real load/selection is unaffected; `stop()` clears.
+    func setPreviewNotice(_ notice: String?) {
+        previewNotice = notice
+    }
+
+    /// Called from `TrackPlayerView.onAppear` so presentation success is
+    /// observable without a UI-testing framework (see `playerViewAppearances`).
+    func markPlayerPresented() {
+        playerViewAppearances += 1
     }
 
     func togglePlayPause() {

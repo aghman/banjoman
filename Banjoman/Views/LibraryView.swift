@@ -9,35 +9,64 @@ import SwiftUI
 /// app-owned `PlaybackViewModel` (`.task(id:)` → `loadSelectedTrack`), the
 /// pane shows metadata + a tab placeholder + the transport, and double-click
 /// (or "Open Player") pushes the full `TrackPlayerView`.
+/// Presentation state for the full player (ban-9af.7 review
+/// rev-20261130-025212-2116). Owned by `LibraryView` through `@State`, but
+/// injectable so a test can drive the exact state the "Open Player" button and
+/// the row double-click write, and prove the destination actually appears.
+@MainActor
+@Observable
+final class PlayerPresentation {
+    var isShown = false
+}
+
 struct LibraryView: View {
     let playbackModel: PlaybackViewModel
 
-    @State private var model = LibraryViewModel.live()
+    @State private var model: LibraryViewModel
+    @State private var presentation: PlayerPresentation
     @State private var importModel = ImportViewModel.live()
     @State private var isImportSheetPresented = false
-    @State private var isPlayerPresented = false
+
+    /// `model` and `presentation` default to the live store / a private
+    /// instance; tests inject in-memory equivalents (ban-9af.7 review).
+    init(playbackModel: PlaybackViewModel,
+         model: LibraryViewModel? = nil,
+         presentation: PlayerPresentation? = nil) {
+        self.playbackModel = playbackModel
+        _model = State(initialValue: model ?? LibraryViewModel.live())
+        _presentation = State(initialValue: presentation ?? PlayerPresentation())
+    }
 
     var body: some View {
-        HSplitView {
-            filterSidebar
-                .frame(minWidth: 170, idealWidth: 190, maxWidth: 240)
-            trackTable
-                .frame(minWidth: 420, maxWidth: .infinity)
-            previewPane
-                .frame(minWidth: 300, idealWidth: 360, maxWidth: 480)
+        // The library is the `detail:` column of the app's NavigationSplitView
+        // with no stack above it, so `.navigationDestination` placed there is
+        // inert (no next column to push into) — the full player never opened.
+        // Wrapping the detail content in its own NavigationStack gives the
+        // presentation a stack to push onto (review rev-20261130-025212-2116).
+        NavigationStack {
+            HSplitView {
+                filterSidebar
+                    .frame(minWidth: 170, idealWidth: 190, maxWidth: 240)
+                trackTable
+                    .frame(minWidth: 420, maxWidth: .infinity)
+                previewPane
+                    .frame(minWidth: 300, idealWidth: 360, maxWidth: 480)
+            }
+            .background(Color(hex: "1E1E1E"))
+            // ban-9af.7: selecting a row loads it into the app-owned player;
+            // the task re-runs only when the selected song actually changes
+            // (keyed on the whole song — a `nil`-vs-`nil` optional id would
+            // not re-fire, review NIT), and `loadSelectedTrack` no-ops when
+            // that track is already loaded.
+            .task(id: model.selectedSong) {
+                await model.loadSelectedTrack(into: playbackModel)
+            }
+            .navigationDestination(isPresented: $presentation.isShown) {
+                TrackPlayerView(playback: playbackModel)
+            }
         }
-        .background(Color(hex: "1E1E1E"))
         .sheet(isPresented: $isImportSheetPresented) {
             ImportSheet(model: importModel)
-        }
-        // ban-9af.7: selecting a row loads it into the app-owned player; the
-        // task re-runs only when the selected song actually changes, and
-        // `loadSelectedTrack` no-ops when that track is already loaded.
-        .task(id: model.selectedSong?.id) {
-            await model.loadSelectedTrack(into: playbackModel)
-        }
-        .navigationDestination(isPresented: $isPlayerPresented) {
-            TrackPlayerView(playback: playbackModel)
         }
     }
 
@@ -155,7 +184,7 @@ struct LibraryView: View {
                 // button is the explicit path.
                 .simultaneousGesture(
                     TapGesture(count: 2).onEnded {
-                        if model.selectedSong != nil { isPlayerPresented = true }
+                        if model.selectedSong != nil { presentation.isShown = true }
                     }
                 )
                 .accessibilityIdentifier("library.table")
@@ -326,7 +355,7 @@ struct LibraryView: View {
         TrackPreviewPane(
             song: model.selectedSong,
             playback: playbackModel,
-            openPlayer: { isPlayerPresented = true }
+            openPlayer: { presentation.isShown = true }
         )
     }
 }
