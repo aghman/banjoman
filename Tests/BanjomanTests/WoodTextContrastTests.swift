@@ -15,16 +15,23 @@ import XCTest
 ///      `foregroundColor(Color(hex: "8B5A2B"))` must not return.
 ///
 /// ban-cy2 hardens the source-pin layer per the code-review-lead advisory
-/// on rev-20261130-192018-2400:
+/// on rev-20261130-192018-2400 (and follow-ups from rev-20261130-202244-7220):
 ///   (1) unreadable view sources XCTFail instead of XCTSkip — under
 ///       test-without-building or relocated bundles the pins must not
-///       silently no-op; repoRoot is validated against the checkout first.
-///   (2) the banned scan is case- and whitespace-tolerant on the hex and
-///       strips fully-opaque `.opacity(1)` / `.opacity(1.0)` tokens so a
-///       decorative 1.0 cannot evade an exact-string match.
-///   (3) foregroundHex follows the marker's own modifier chain (next
-///       non-modifier line ends the search) instead of a blind 6-line
-///       window that could pin a sibling view's color.
+///       silently no-op; repoRoot is validated against the checkout first,
+///       and unreadable views never abort the scan of the remaining ones.
+///   (2) the banned scan runs over the whole file text, so hex case, extra
+///       whitespace (including line breaks inside the call) and fully-
+///       opaque `.opacity(1)` / `.opacity(1.0)` tokens cannot evade it; it
+///       also catches the `Color(hex: AppPalette.wood)` constant indirection.
+///       It does NOT extend beyond the opaque-text-foreground shape:
+///       `.tint` / `.fill` / `.stroke` / `.foregroundStyle` and real
+///       sub-1.0 opacities remain allowed (ban-0mv scope).
+///   (3) foregroundHex follows the marker's own modifier chain (ends at the
+///       first non-modifier, non-comment, depth-0 code line) instead of a
+///       blind 6-line window that could pin a sibling view's color. A
+///       `/* … */` block comment or a multi-line argument continuation
+///       inside the chain does not end it.
 final class WoodTextContrastTests: XCTestCase {
 
     // MARK: - 1. Palette math (WCAG 2.1, values from the ban-if3.4 audit)
@@ -113,12 +120,15 @@ final class WoodTextContrastTests: XCTestCase {
         return contents.components(separatedBy: "\n")
     }
 
-    /// Hex of the first `foregroundColor(Color(hex: "…"))` in the marker's
-    /// OWN modifier chain. ban-cy2(3): the search walks consecutive modifier
-    /// lines (trim-leading `.`) after the unique marker, skipping comments
-    /// and blanks, and stops at the first non-modifier code line — a color
-    /// that only appears once a sibling element has started no longer pins
-    /// this site.
+    /// ban-cy2(3) + rev-7220: hex of the first `foregroundColor(Color(hex: "…"))`
+    /// in the marker's OWN modifier chain. The walk starts at the line after
+    /// the unique marker and stays in the chain while lines are blank,
+    /// `//`- or `/* … */` comments, `.`-prefixed modifiers, or argument
+    /// continuations of an unbalanced open `(`. The first depth-0,
+    /// non-modifier code line ends the chain: a color that only appears
+    /// once a sibling element has started no longer pins this site. (A
+    /// `foregroundColor(` call itself split across lines is outside the
+    /// pinned shape and will fail loudly — an accepted formatting bias.)
     private static let foregroundHexPattern = try! NSRegularExpression(
         pattern: #"foregroundColor\s*\(\s*Color\s*\(\s*hex\s*:\s*"([0-9a-fA-F]{6})"\s*\)\s*\)"#)
 
@@ -128,18 +138,36 @@ final class WoodTextContrastTests: XCTestCase {
             return nil // missing or ambiguous marker — caller asserts
         }
         var offset = 1
+        var parenDepth = 0
+        var inBlockComment = false
         while hits[0] + offset < lines.count {
             let trimmed = lines[hits[0] + offset].trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.hasPrefix("//") {
+            if inBlockComment {
+                if trimmed.contains("*/") { inBlockComment = false }
                 offset += 1
                 continue
             }
-            guard trimmed.hasPrefix(".") else { break } // marker's chain has ended
+            if parenDepth == 0 {
+                if trimmed.isEmpty || trimmed.hasPrefix("//") {
+                    offset += 1
+                    continue
+                }
+                if trimmed.hasPrefix("/*") {
+                    inBlockComment = !trimmed.contains("*/")
+                    offset += 1
+                    continue
+                }
+                guard trimmed.hasPrefix(".") else { break } // marker's chain has ended
+            }
             let range = NSRange(trimmed.startIndex..., in: trimmed)
             if let match = Self.foregroundHexPattern.firstMatch(in: trimmed, range: range),
                let hexRange = Range(match.range(at: 1), in: trimmed) {
                 return (hits[0] + offset + 1, String(trimmed[hexRange]))
             }
+            // Track argument nesting so continuation lines (e.g. `.frame(` /
+            // `maxWidth: …` / `)`) keep the chain alive.
+            parenDepth += trimmed.filter { $0 == "(" }.count
+            parenDepth -= trimmed.filter { $0 == ")" }.count
             offset += 1
         }
         return nil
@@ -153,7 +181,9 @@ final class WoodTextContrastTests: XCTestCase {
         guard let found = foregroundHex(after: marker, in: sourceLines) else {
             XCTFail("\(view): expected exactly one \(marker) whose modifier chain "
                     + "contains a foregroundColor(Color(hex:)) before the first "
-                    + "non-modifier line (ban-cy2)", file: file, line: line)
+                    + "non-modifier line (ban-cy2). If the site was only reformatted, "
+                    + "keep the chain walkable: modifiers .-prefixed, no depth-0 code "
+                    + "line between marker and color.", file: file, line: line)
             return
         }
         XCTAssertEqual(found.hex, expectedHex,
@@ -180,25 +210,36 @@ final class WoodTextContrastTests: XCTestCase {
                          expectedHex: AppPalette.textDim)
     }
 
-    /// ban-cy2(2): the banned shape is an opaque wood text color. Fully
-    /// opaque `.opacity(1)` / `.opacity(1.0)` tokens are stripped first
-    /// (inside or trailing the call — they change nothing visually), then
-    /// the match is case- and whitespace-tolerant so `Color(hex:"8b5a2b")`
-    /// or `…)).opacity(1.0)` cannot evade. Strokes/tints/fills keep their
-    /// real (sub-1.0) opacities and other APIs stay out of scope.
+    /// ban-cy2(2) + rev-7220: the banned shape is an opaque wood text color.
+    /// Fully opaque `.opacity(1)` / `.opacity(1.0)` tokens are stripped first
+    /// (inside or trailing the call — they change nothing visually), then the
+    /// match is case-tolerant on the hex and whitespace-tolerant INCLUDING
+    /// line breaks, so a call split across lines cannot hide it, and it also
+    /// catches the `Color(hex: AppPalette.wood)` constant indirection (the
+    /// constant is literally "8B5A2B"). Real sub-1.0 opacities and the
+    /// non-foreground APIs (.tint/.fill/.stroke/.foregroundStyle) stay
+    /// allowed — this scan pins the ban-if3.4 pattern, not all wood use.
     private static let fullOpacityToken = try! NSRegularExpression(
         pattern: #"\s*\.opacity\s*\(\s*1(?:\.0+)?\s*\)"#)
 
     private static let opaqueWoodForeground = try! NSRegularExpression(
-        pattern: #"foregroundColor\s*\(\s*Color\s*\(\s*hex\s*:\s*"8b5a2b"\s*\)\s*\)"#,
+        pattern: #"foregroundColor\s*\(\s*Color\s*\(\s*hex\s*:\s*(?:"8b5a2b"|AppPalette\.wood)\s*\)\s*\)"#,
         options: [.caseInsensitive])
 
-    private func hasOpaqueWoodForeground(_ line: String) -> Bool {
-        let all = NSRange(line.startIndex..., in: line)
-        let stripped = Self.fullOpacityToken.stringByReplacingMatches(in: line, range: all,
-                                                                      withTemplate: "")
+    /// 1-based line numbers of banned matches. The scan joins the file so
+    /// `\s` can span newlines; reported positions count newlines in the
+    /// opacity-stripped text (line numbers are advisory, the test is boolean).
+    private func opaqueWoodForegroundLines(in lines: [String]) -> [Int] {
+        let joined = lines.joined(separator: "\n")
+        let all = NSRange(joined.startIndex..., in: joined)
+        let stripped = Self.fullOpacityToken.stringByReplacingMatches(
+            in: joined, range: all, withTemplate: "")
         let strippedRange = NSRange(stripped.startIndex..., in: stripped)
-        return Self.opaqueWoodForeground.firstMatch(in: stripped, range: strippedRange) != nil
+        return Self.opaqueWoodForeground.matches(in: stripped, range: strippedRange).map { match in
+            guard let r = Range(match.range, in: stripped) else { return 0 }
+            return stripped[stripped.startIndex..<r.lowerBound]
+                .reduce(1) { $0 + ($1 == "\n" ? 1 : 0) }
+        }
     }
 
     func testNoOpaqueWoodForegroundRemainsInBeadFiles() {
@@ -208,11 +249,9 @@ final class WoodTextContrastTests: XCTestCase {
         for view in ["LessonListView", "PracticeLogView",
                      "LearningProgressView", "MarkdownContentView"] {
             guard let sourceLines = sourceLines(of: view) else {
-                return // already XCTFail'd (ban-cy2: no silent pass on unreadable source)
+                continue // already XCTFail'd; keep scanning the other views (rev-7220)
             }
-            let offenders = sourceLines.enumerated()
-                .filter { hasOpaqueWoodForeground($0.element) }
-                .map { $0.offset + 1 }
+            let offenders = opaqueWoodForegroundLines(in: sourceLines)
             XCTAssertTrue(offenders.isEmpty,
                           "\(view) paints an opaque wood text foreground at line(s) \(offenders)")
         }
@@ -229,30 +268,36 @@ final class WoodTextContrastTests: XCTestCase {
     }
 
     func testBannedScanCatchesCaseAndOpacityEvasion() {
-        for evasion in [
-            ".foregroundColor(Color(hex: \"8B5A2B\"))",                       // canonical
-            ".foregroundColor(Color(hex: \"8b5a2b\"))",                       // lowercase hex
-            ".foregroundColor(Color(hex: \"8B5a2B\"))",                       // mixed case
-            ".foregroundColor(Color(hex: \"8B5A2B\")).opacity(1)",            // trailing opaque
-            ".foregroundColor(Color(hex: \"8b5a2b\").opacity(1.0))",          // inner opaque
-            ".foregroundColor( Color( hex:  \"8B5A2B\" ) )",                  // whitespace noise
-        ] {
-            XCTAssertTrue(hasOpaqueWoodForeground(evasion),
-                          "banned scan must catch: \(evasion)")
+        let evasions: [(String, [String])] = [
+            ("canonical", [".foregroundColor(Color(hex: \"8B5A2B\"))"]),
+            ("lowercase hex", [".foregroundColor(Color(hex: \"8b5a2b\"))"]),
+            ("mixed case", [".foregroundColor(Color(hex: \"8B5a2B\"))"]),
+            ("trailing .opacity(1)", [".foregroundColor(Color(hex: \"8B5A2B\")).opacity(1)"]),
+            ("inner .opacity(1.0)", [".foregroundColor(Color(hex: \"8b5a2b\").opacity(1.0))"]),
+            ("whitespace noise", [".foregroundColor( Color( hex:  \"8B5A2B\" ) )"]),
+            ("split across lines", [".foregroundColor(", "    Color(hex: \"8B5A2B\")", ")"]),
+            ("palette indirection", [".foregroundColor(Color(hex: AppPalette.wood))"]),
+            ("indirect + opaque", [".foregroundColor(Color(hex: AppPalette.wood).opacity(1))"]),
+        ]
+        for (label, snippet) in evasions {
+            XCTAssertEqual(opaqueWoodForegroundLines(in: snippet).count, 1,
+                           "banned scan must catch \(label): \(snippet.joined(separator: " ⏎ "))")
         }
     }
 
     func testBannedScanKeepsAllowedWoodGraphics() {
-        for allowed in [
-            ".tint(Color(hex: \"8B5A2B\"))",                                  // tint role
-            ".stroke(Color(hex: \"8B5A2B\").opacity(0.45), lineWidth: 1)",    // translucent stroke
-            ".fill(Color(hex: \"8B5A2B\").opacity(0.25))",                    // translucent fill
-            ".foregroundColor(Color(hex: \"8B5A2B\").opacity(0.6))",          // real (sub-1.0) opacity
-            ".foregroundStyle(Color(hex: \"8B5A2B\"))",                       // chart-mark API (ban-0mv scope)
-            ".foregroundColor(Color(hex: \"9A9A9A\"))",                        // different color
-        ] {
-            XCTAssertFalse(hasOpaqueWoodForeground(allowed),
-                           "banned scan must not flag: \(allowed)")
+        let allowed: [(String, [String])] = [
+            ("tint role", [".tint(Color(hex: \"8B5A2B\"))"]),
+            ("translucent stroke", [".stroke(Color(hex: \"8B5A2B\").opacity(0.45), lineWidth: 1)"]),
+            ("translucent fill", [".fill(Color(hex: \"8B5A2B\").opacity(0.25))"]),
+            ("real sub-1.0 opacity foreground", [".foregroundColor(Color(hex: \"8B5A2B\").opacity(0.6))"]),
+            ("chart-mark API", [".foregroundStyle(Color(hex: \"8B5A2B\"))"]),
+            ("different color", [".foregroundColor(Color(hex: \"9A9A9A\"))"]),
+            ("palette constant in tint", [".tint(Color(hex: AppPalette.wood))"]),
+        ]
+        for (label, snippet) in allowed {
+            XCTAssertEqual(opaqueWoodForegroundLines(in: snippet), [],
+                           "banned scan must not flag \(label): \(snippet.joined(separator: " ⏎ "))")
         }
     }
 
@@ -266,6 +311,19 @@ final class WoodTextContrastTests: XCTestCase {
         ]
         XCTAssertEqual(foregroundHex(after: marker, in: chained)?.hex, "9A9A9A")
         XCTAssertEqual(foregroundHex(after: marker, in: chained)?.line, 4)
+
+        // rev-7220: block comments and multi-line argument continuations
+        // must not end the chain.
+        let blockCommented = [
+            "            \(marker)",
+            "                /* ban-0mv: wood failed AA as a foreground */",
+            "                .frame(",
+            "                    minWidth: 18,",
+            "                    alignment: .trailing)",
+            "                .foregroundColor(Color(hex: \"9A9A9A\"))",
+        ]
+        XCTAssertEqual(foregroundHex(after: marker, in: blockCommented)?.hex, "9A9A9A",
+                       "chain must survive /* */ comments and split arguments")
 
         // ban-cy2(3): a color that only appears once a sibling element has
         // started must NOT pin the marker — the old 6-line window found it.
