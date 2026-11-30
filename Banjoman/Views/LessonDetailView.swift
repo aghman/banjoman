@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One lesson: its seeded markdown, prev/next navigation through the module, and
 /// the "Mark complete" action that writes `user_progress` (ban-02f.2).
@@ -13,8 +14,10 @@ import SwiftUI
 /// goes to `ProgressRepository`; the observed `user_progress` rows then update the
 /// row's checkmark, the module percentage and the 80% gate on their own.
 ///
-/// Out of scope here by design: the quiz sheet is ban-02f.3 and the play-along
-/// player is ban-02f.6 — the footer says so instead of shipping a dead button.
+/// The footer's quiz button opens `QuizView` (ban-02f.3); the sheet's model is
+/// `model.quiz`, so the open attempt survives a SwiftUI re-render. The
+/// play-along button (ban-02f.6) opens a `.mid` file and presents
+/// `PlayAlongView`; the lesson id rides along so the attempt is persisted.
 struct LessonDetailView: View {
     let model: LearningViewModel
 
@@ -28,6 +31,34 @@ struct LessonDetailView: View {
         }
         .background(Color(hex: "1E1E1E"))
         .accessibilityIdentifier("lessonDetail")
+        .sheet(
+            isPresented: Binding(
+                get: { model.quiz != nil },
+                set: { isPresented in if !isPresented { model.closeQuiz() } })
+        ) {
+            if let session = model.quiz {
+                QuizView(session: session) { model.closeQuiz() }
+            }
+        }
+        .fileImporter(
+            isPresented: Binding(
+                get: { model.isChoosingPlayAlongFile },
+                set: { model.setChoosingPlayAlongFile($0) }),
+            allowedContentTypes: [.midi]
+        ) { result in
+            if case .success(let url) = result {
+                model.openPlayAlong(fileURL: url)
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { model.isPresentingPlayAlong },
+                set: { if !$0 { model.closePlayAlong() } })
+        ) {
+            if let playAlongFile = model.playAlongFile {
+                PlayAlongView(midiFile: playAlongFile, lessonID: model.playAlongLessonID)
+            }
+        }
     }
 
     // MARK: - Layout
@@ -160,20 +191,35 @@ struct LessonDetailView: View {
             Spacer()
 
             Button {
-                // ban-02f.6 owns the play-along player.
+                model.startQuiz()
+            } label: {
+                Label(quizButtonTitle, systemImage: "checkmark.circle")
+            }
+            .disabled(!model.selectedLessonHasQuiz)
+            .keyboardShortcut("k", modifiers: [.command, .shift])
+            .accessibilityIdentifier("lessonDetail.quiz")
+
+            Button {
+                model.choosePlayAlongFile(for: listing.id)
             } label: {
                 Label("Start Play-Along", systemImage: "play.circle")
             }
-            .disabled(true)
             .accessibilityIdentifier("lessonDetail.playAlong")
 
-            Text("Play-along scoring lands with ban-02f.6")
+            Text("Opens a .mid file and scores your playing")
                 .font(.caption)
                 .foregroundColor(Color(hex: "9A9A9A"))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(Color(hex: "1E1E1E"))
+    }
+
+    /// "Take quiz · 80%" when the lesson has questions, otherwise a disabled
+    /// label that explains the lesson has none.
+    private var quizButtonTitle: String {
+        guard let quiz = model.selectedLessonQuiz else { return "No quiz" }
+        return "Take quiz · \(quiz.passPercent)%"
     }
 
     // MARK: - States

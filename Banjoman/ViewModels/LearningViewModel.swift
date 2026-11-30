@@ -287,6 +287,88 @@ final class LearningViewModel {
         return rows[target]
     }
 
+    // MARK: - Quiz (ban-02f.3)
+
+    /// The quiz sheet's model while a quiz is open; `nil` otherwise.
+    ///
+    /// Held here (not in the view) so the sheet keeps one owned session across
+    /// SwiftUI re-renders, and so navigation can close it deterministically.
+    private(set) var quiz: QuizViewModel?
+
+    /// `true` while the quiz sheet should be presented.
+    var isPresentingQuiz: Bool { quiz != nil }
+
+    /// The open lesson's quiz, if it has one.
+    var selectedLessonQuiz: Quiz? {
+        selectedLesson.flatMap { Quiz(lesson: $0) }
+    }
+
+    /// `true` when the open lesson ships quiz questions, so the detail view can
+    /// enable its quiz button instead of offering an empty sheet.
+    var selectedLessonHasQuiz: Bool { selectedLessonQuiz != nil }
+
+    /// `true` when a stored lesson has a usable quiz.
+    func hasQuiz(lessonID: Int64) -> Bool {
+        lessonsQuery.value
+            .first(where: { $0.id == lessonID })
+            .flatMap { Quiz(lesson: $0) } != nil
+    }
+
+    /// Opens the quiz for the lesson currently in the detail pane.
+    ///
+    /// - returns: `false` when no lesson is open or the lesson has no quiz; the
+    ///   sheet is then not presented at all.
+    @discardableResult
+    func startQuiz() -> Bool {
+        guard let quiz = selectedLessonQuiz else { return false }
+        self.quiz = QuizViewModel(quiz: quiz, progressRepository: progressRepository)
+        progressWriteError = nil
+        return true
+    }
+
+    /// Dismisses the quiz sheet. An unfinished attempt is discarded; a submitted
+    /// one has already been written to `user_progress`.
+    func closeQuiz() {
+        quiz = nil
+    }
+
+    // MARK: - Play-along (ban-02f.6)
+
+    /// `true` while the `.mid` file chooser is open. Held on the model so the
+    /// detail view stays stateless, like the quiz sheet.
+    private(set) var isChoosingPlayAlongFile = false
+
+    /// The MIDI file the play-along sheet is scoring, if one is open.
+    private(set) var playAlongFile: URL?
+
+    /// Lesson the open play-along attempt is recorded against.
+    private(set) var playAlongLessonID: Int64?
+
+    /// `true` while the play-along sheet should be presented.
+    var isPresentingPlayAlong: Bool { playAlongFile != nil }
+
+    /// Opens the file chooser for the lesson currently in the detail pane.
+    func choosePlayAlongFile(for lessonID: Int64) {
+        playAlongLessonID = lessonID
+        isChoosingPlayAlongFile = true
+    }
+
+    func setChoosingPlayAlongFile(_ presented: Bool) {
+        isChoosingPlayAlongFile = presented
+    }
+
+    /// Presents the player for a chosen MIDI file.
+    func openPlayAlong(fileURL: URL) {
+        playAlongFile = fileURL
+        isChoosingPlayAlongFile = false
+    }
+
+    /// Dismisses the play-along sheet.
+    func closePlayAlong() {
+        playAlongFile = nil
+        playAlongLessonID = nil
+    }
+
     // MARK: - Navigation
 
     func selectTab(_ tab: HubTab) {
@@ -309,6 +391,7 @@ final class LearningViewModel {
         lockedNotice = nil
         selectedModuleID = moduleID
         selectedLessonID = nil
+        quiz = nil
         progressWriteError = nil
         return true
     }
@@ -321,6 +404,7 @@ final class LearningViewModel {
     func select(lessonID: Int64) -> Bool {
         guard lessonListings.contains(where: { $0.id == lessonID }) else { return false }
         selectedLessonID = lessonID
+        quiz = nil
         progressWriteError = nil
         return true
     }
@@ -328,6 +412,7 @@ final class LearningViewModel {
     /// Leaves the detail view; the module list stays open.
     func backToLessonList() {
         selectedLessonID = nil
+        quiz = nil
         progressWriteError = nil
     }
 
@@ -355,6 +440,7 @@ final class LearningViewModel {
     func clearSelection() {
         selectedModuleID = nil
         selectedLessonID = nil
+        quiz = nil
         lockedNotice = nil
         progressWriteError = nil
     }

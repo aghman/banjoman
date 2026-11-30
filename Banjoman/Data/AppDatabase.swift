@@ -20,7 +20,7 @@ final class AppDatabase {
 
     /// Number of migrations shipped with this build. Bump only together with a
     /// new `DatabaseSchema` migration. Mirrors `PRAGMA user_version`.
-    static let currentSchemaVersion = 2
+    static let currentSchemaVersion = 3
 
     /// The migrations this build knows about, in registration order.
     static let migrator: DatabaseMigrator = {

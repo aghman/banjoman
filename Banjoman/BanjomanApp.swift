@@ -113,41 +113,6 @@ struct DashboardView: View {
     }
 }
 
-struct LibraryView: View {
-    let playbackModel: PlaybackViewModel
-    @State private var importModel = ImportViewModel.live()
-    @State private var isImportSheetPresented = false
-
-    var body: some View {
-        HSplitView {
-            // List
-            VStack {
-                Text("Library")
-                    .font(.largeTitle)
-                    .foregroundColor(Color(hex: "E6E6E6"))
-                Text("Import .tef, .musicxml, .gp5, .mid files")
-                    .foregroundColor(Color(hex: "9A9A9A"))
-                Button("Import…") { isImportSheetPresented = true }
-                    .padding(.top, 8)
-                Spacer()
-            }
-            .frame(minWidth: 300)
-            .background(Color(hex: "1E1E1E"))
-
-            // Preview with playback controls
-            VStack {
-                PlaybackControlsView(model: playbackModel)
-                    .frame(width: 400)
-                Spacer()
-            }
-            .background(Color(hex: "1E1E1E"))
-        }
-        .sheet(isPresented: $isImportSheetPresented) {
-            ImportSheet(model: importModel)
-        }
-    }
-}
-
 struct LessonsPlaceholderView: View {
     var body: some View {
         Text("Lessons — coming soon")

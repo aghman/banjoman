@@ -22,6 +22,9 @@ enum DatabaseSchema {
         migrator.registerMigration("v2", foreignKeyChecks: .immediate) { db in
             try createV2(db)
         }
+        migrator.registerMigration("v3", foreignKeyChecks: .immediate) { db in
+            try createV3(db)
+        }
     }
 
     // MARK: - v1
@@ -145,5 +148,61 @@ enum DatabaseSchema {
         try db.execute(sql: "CREATE INDEX idx_practise_sessions_song ON practise_sessions(song_id)")
         try db.execute(sql: "CREATE INDEX idx_practise_sessions_lesson ON practise_sessions(lesson_id)")
         try db.execute(sql: "PRAGMA user_version = 2")
+    }
+
+    // MARK: - v3
+
+    /// ban-9af.6 (library browse): FTS5 index over `songs` so the Library
+    /// search box matches words and word prefixes ("creed" → "Cripple Creek")
+    /// with an index, not a table scan.
+    ///
+    /// External-content table (`content='songs'`): the index stores no second
+    /// copy of the text; `songs` stays the source of truth. The three triggers
+    /// below are what keep them in sync — every path that writes `songs`
+    /// (import, edits, deletes) goes through them. The 'delete' commands must
+    /// replay the OLD column values, which is why they read from `old.*`.
+    private static func createV3(_ db: Database) throws {
+        try db.execute(sql: """
+            CREATE VIRTUAL TABLE songs_fts USING fts5(
+                title,
+                artist,
+                tags,
+                content='songs',
+                content_rowid='id'
+            )
+            """)
+
+        try db.execute(sql: """
+            CREATE TRIGGER songs_fts_ai AFTER INSERT ON songs BEGIN
+                INSERT INTO songs_fts(rowid, title, artist, tags)
+                VALUES (new.id, new.title, new.artist, new.tags);
+            END
+            """)
+
+        try db.execute(sql: """
+            CREATE TRIGGER songs_fts_ad AFTER DELETE ON songs BEGIN
+                INSERT INTO songs_fts(songs_fts, rowid, title, artist, tags)
+                VALUES ('delete', old.id, old.title, old.artist, old.tags);
+            END
+            """)
+
+        try db.execute(sql: """
+            CREATE TRIGGER songs_fts_au AFTER UPDATE ON songs BEGIN
+                INSERT INTO songs_fts(songs_fts, rowid, title, artist, tags)
+                VALUES ('delete', old.id, old.title, old.artist, old.tags);
+                INSERT INTO songs_fts(rowid, title, artist, tags)
+                VALUES (new.id, new.title, new.artist, new.tags);
+            END
+            """)
+
+        // Rows imported before this build must be searchable too: backfill the
+        // index from the existing table (the migration runs in a transaction,
+        // so no writes can slip between the copies and the triggers).
+        try db.execute(sql: """
+            INSERT INTO songs_fts(rowid, title, artist, tags)
+            SELECT id, title, artist, tags FROM songs
+            """)
+
+        try db.execute(sql: "PRAGMA user_version = 3")
     }
 }
