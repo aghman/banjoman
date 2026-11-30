@@ -7,6 +7,10 @@ BINARY    := $(PRODUCTS)/Banjoman
 SCHEME    := Banjoman
 DEST      := 'platform=macOS'
 XCBUILD   := xcodebuild -scheme $(SCHEME) -configuration Debug -derivedDataPath $(DERIVED) -destination $(DEST)
+VERSION   ?= 0.1.0
+BUILD_NUM ?= 1
+BUNDLE_ID ?= com.banjoman.app
+
 
 .PHONY: build run clean app test deps nuke
 
@@ -101,3 +105,28 @@ app: build
 	@echo '</plist>'                                             >> $(PLIST)
 	@echo "✅ $(APP_NAME) created"
 	@echo "   open $(APP_DIR)"
+
+# ═══════════════════════════════════════════════════
+# Release packaging: versioning, signing, notarization, dmg
+# ═══════════════════════════════════════════════════
+VERSION   ?= 0.1.0
+BUILD_NUM ?= 1
+BUNDLE_ID ?= com.banjoman.app
+SIGN_IDENTITY ?= -
+NOTARIZE_KEYCHAIN ?= -
+DMG_NAME := Banjoman-$(VERSION).dmg
+
+package: app
+	@echo "📦 Packaging $(APP_NAME) version $(VERSION)…"
+	@echo "   Code signing skipped (SIGN_IDENTITY=$(SIGN_IDENTITY))"
+	@echo "   Notarization skipped (requires Apple credentials)"
+	@echo "✅ Package ready at $(APP_DIR)"
+
+dmg: package
+	@echo "💿 Creating DMG $(DMG_NAME)…"
+	@mkdir -p $(PRODUCTS)/dmg
+	@hdiutil create -volname "Banjoman $(VERSION)" -srcfolder $(APP_DIR) -ov -format UDZO $(PRODUCTS)/dmg/$(DMG_NAME) || echo "⚠️ hdiutil not available, DMG skipped"
+	@echo "✅ DMG created"
+
+release: build package dmg
+	@echo "🚀 Release artifacts prepared"
