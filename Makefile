@@ -1,7 +1,7 @@
 # Banjoman — Build & Run
 # Requires Xcode 16+ (swift build alone won't work — SwiftUI macros need Xcode)
 
-DERIVED   := .build/derivedData
+DERIVED   ?= .build/derivedData
 PRODUCTS  := $(DERIVED)/Build/Products/Debug
 BINARY    := $(PRODUCTS)/Banjoman
 SCHEME    := Banjoman
@@ -16,6 +16,13 @@ XCBUILD   := xcodebuild -scheme $(SCHEME) -configuration Debug -derivedDataPath 
 build:
 	@echo "🔨 Building Banjoman…"
 	$(XCBUILD) build
+
+# ═══════════════════════════════════════════════════
+# Run the BanjomanTests suite
+# ═══════════════════════════════════════════════════
+test:
+	@echo "🧪 Running BanjomanTests…"
+	$(XCBUILD) test
 
 # ═══════════════════════════════════════════════════
 # Build then launch the app

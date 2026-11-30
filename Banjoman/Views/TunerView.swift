@@ -67,9 +67,10 @@ struct TunerView: View {
                 .font(.caption)
                 .frame(width: 50)
 
-            // Listening indicator
+            // Listening indicator (amber while a tone owns the room)
             Circle()
-                .fill(viewModel.isListening ? Color(hex: "4CAF50") : Color(hex: "F44336"))
+                .fill(viewModel.isTonePlaying ? Color(hex: "F5A623")
+                      : viewModel.isListening ? Color(hex: "4CAF50") : Color(hex: "F44336"))
                 .frame(width: 8, height: 8)
         }
         .padding(.horizontal, 16)
@@ -117,22 +118,43 @@ struct TunerView: View {
     // MARK: - Bottom
 
     private var bottomControls: some View {
-        HStack {
-            Spacer()
-            // Reference tone button per string
-            ForEach(viewModel.selectedTuning.strings.sorted(by: { $0.number > $1.number })) { s in
-                Button {
-                    playReferenceTone(for: s)
-                } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: "speaker.wave.2")
-                        Text("\(s.note)\(s.octave)")
-                            .font(.caption2)
-                    }
+        VStack(spacing: 12) {
+            if viewModel.isTonePlaying, let number = viewModel.toneStringNumber,
+               let string = viewModel.selectedTuning.strings.first(where: { $0.number == number }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "speaker.wave.2.fill")
+                    Text("Playing \(string.note)\(string.octave) reference tone "
+                         + "(\(Int(viewModel.toneFrequency(for: string).rounded())) Hz) — "
+                         + "mic muted until tone + 2s tail")
                 }
-                .buttonStyle(.plain)
+                .font(.caption)
                 .foregroundColor(Color(hex: "F5A623"))
+            }
+
+            HStack {
                 Spacer()
+                // Reference tone play/stop per string
+                ForEach(viewModel.selectedTuning.strings.sorted(by: { $0.number > $1.number })) { s in
+                    Button {
+                        viewModel.toggleReferenceTone(for: s)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: viewModel.toneStringNumber == s.number
+                                  ? "stop.circle.fill" : "speaker.wave.2.circle")
+                                .font(.system(size: 18))
+                            Text("\(s.note)\(s.octave)")
+                                .font(.caption2)
+                                .foregroundColor(Color(hex: "E6E6E6"))
+                            Text("\(Int(viewModel.toneFrequency(for: s).rounded())) Hz")
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundColor(Color(hex: "9A9A9A"))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundColor(Color(hex: "F5A623"))
+                    .help("Play reference tone for string \(s.number) (\(s.note)\(s.octave))")
+                    Spacer()
+                }
             }
         }
         .padding(.horizontal, 40)
@@ -149,13 +171,6 @@ struct TunerView: View {
         }
         .padding(10)
         .background(Color(hex: "2A2A2A"))
-    }
-
-    private func playReferenceTone(for string: BanjoString) {
-        // Reference tone: play a short sine wave at the target frequency.
-        // Implementation uses AVAudioEngine + source node; deferred to
-        // next iteration — wireframe shows this as a button.
-        // See TECH_STACK.md: "AVAudioEngine + sine oscillator"
     }
 }
 

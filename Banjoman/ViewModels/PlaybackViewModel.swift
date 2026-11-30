@@ -26,7 +26,9 @@ final class PlaybackViewModel {
 
     /// Must be called once after init to locate the SoundFont.
     func loadSoundFont() {
-        guard let sfURL = Bundle.main.url(forResource: "GeneralUser GS", withExtension: "sf2") else {
+        let sfURL = Bundle.module.url(forResource: "GeneralUser GS", withExtension: "sf2")
+            ?? Bundle.main.url(forResource: "GeneralUser GS", withExtension: "sf2")
+        guard let sfURL else {
             errorMessage = "SoundFont not found in bundle."
             return
         }

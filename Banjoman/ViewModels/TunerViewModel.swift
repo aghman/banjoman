@@ -17,9 +17,16 @@ final class TunerViewModel {
     private(set) var manualLock: Int? = nil       // locked to string number if set
     private(set) var errorMessage: String?
 
+    // Reference tone state (ban-if3.2)
+    private(set) var isTonePlaying = false
+    private(set) var toneStringNumber: Int?      // string whose tone is playing, if any
+
     // MARK: - Private
 
     private var pitchEngine: PitchEngine?
+    private let toneGenerator = ReferenceToneGenerator()
+    private var micMutedForTone = false          // mic was live when the tone started
+    private var micResumeTask: Task<Void, Never>?
 
     // MARK: - Lifecycle
 
@@ -45,6 +52,13 @@ final class TunerViewModel {
     }
 
     func stopListening() {
+        // Full teardown: pending tone, pending mic resume, mic engine.
+        micResumeTask?.cancel()
+        micResumeTask = nil
+        micMutedForTone = false
+        toneGenerator.cancel()
+        isTonePlaying = false
+        toneStringNumber = nil
         pitchEngine?.stop()
         isListening = false
         currentReading = nil
@@ -53,6 +67,7 @@ final class TunerViewModel {
     // MARK: - Tuning
 
     func selectTuning(_ tuning: Tuning) {
+        stopReferenceTone()
         selectedTuning = tuning
         manualLock = nil
     }
@@ -63,6 +78,99 @@ final class TunerViewModel {
 
     func setConcertPitch(_ a4: Double) {
         concertA4 = max(415, min(466, a4))
+    }
+
+    // MARK: - Reference tones (ban-if3.2)
+
+    /// Frequency the reference tone for a string plays at, honoring the
+    /// current concert pitch (A4 slider) via `BanjoString.adjustedFrequency`.
+    func toneFrequency(for string: BanjoString) -> Double {
+        ReferenceToneGenerator.toneFrequency(for: string, a4: concertA4)
+    }
+
+    /// Play/stop toggle backing the per-string buttons in TunerView.
+    func toggleReferenceTone(for string: BanjoString) {
+        if toneStringNumber == string.number {
+            stopReferenceTone()
+        } else {
+            startReferenceTone(for: string)
+        }
+    }
+
+    /// Plays a sine at the string's target frequency and mutes the mic for
+    /// the duration plus a 2s tail, so output never feeds the needle.
+    func startReferenceTone(for string: BanjoString) {
+        let switchingStrings = isTonePlaying
+        toneGenerator.onFinished = { [weak self] in
+            Task { @MainActor in self?.handleToneFinished() }
+        }
+        guard toneGenerator.start(frequency: toneFrequency(for: string)) else {
+            // start() tears down the previous session even on failure — if we
+            // were mid-tone, close the session out and schedule the mic resume.
+            if switchingStrings {
+                isTonePlaying = false
+                toneStringNumber = nil
+                scheduleMicResume()
+            }
+            toneGenerator.onFinished = nil
+            errorMessage = "Reference tone unavailable — check the audio output device."
+            return
+        }
+        isTonePlaying = true
+        toneStringNumber = string.number
+        if !switchingStrings {
+            // First tone of this session: capture mic state, then pause input.
+            // A new press inside the previous tone's tail must preserve the
+            // pending-resume intent (isListening is false until it elapses),
+            // otherwise the mic would never come back.
+            micResumeTask?.cancel()
+            micResumeTask = nil
+            micMutedForTone = isListening || micMutedForTone
+            pauseMic()
+        }
+    }
+
+    /// Fades out whatever tone is playing; the mic resumes after the tail.
+    func stopReferenceTone() {
+        guard isTonePlaying else { return }
+        toneGenerator.stop()  // fade → onFinished → handleToneFinished
+    }
+
+    private func handleToneFinished() {
+        guard isTonePlaying else { return }
+        isTonePlaying = false
+        toneStringNumber = nil
+        scheduleMicResume()
+    }
+
+    private func scheduleMicResume() {
+        guard micMutedForTone, !isTonePlaying else { return }
+        // Keep the mic muted through the tail so string/body ring-out is not
+        // read back as a live pitch.
+        micResumeTask?.cancel()
+        micResumeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(ReferenceToneGenerator.micTailSeconds * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.resumeMicIfMuted()
+        }
+    }
+
+    private func pauseMic() {
+        pitchEngine?.stop()
+        isListening = false
+        currentReading = nil
+    }
+
+    private func resumeMicIfMuted() {
+        guard micMutedForTone, !isTonePlaying else { return }
+        micMutedForTone = false
+        micResumeTask = nil
+        guard pitchEngine != nil else { return }
+        // Tuna restarts cleanly: InputSignalTracker.stop() drops its engine
+        // and start() rebuilds it.
+        pitchEngine?.start()
+        isListening = true
+        errorMessage = nil
     }
 
     // MARK: - Helpers
@@ -104,6 +212,8 @@ extension TunerViewModel: PitchEngineDelegate {
             let cents = pitch.closestOffset.cents
 
             Task { @MainActor in
+                // Needle stays frozen while a reference tone owns the room.
+                guard !self.isTonePlaying else { return }
                 let detected = self.manualLock ?? self.detectString(for: frequency)
 
                 let reading = PitchReading(

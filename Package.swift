@@ -16,7 +16,13 @@ let package = Package(
                 .product(name: "Tuna", package: "Tuna"),
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
-            path: "Banjoman"
+            path: "Banjoman",
+            resources: [.copy("Data/Seed/seed_data.json"), .copy("Resources/GeneralUser GS.sf2")]
+        ),
+        .testTarget(
+            name: "BanjomanTests",
+            dependencies: ["Banjoman"],
+            path: "Tests/BanjomanTests"
         ),
     ]
 )

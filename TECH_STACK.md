@@ -26,7 +26,7 @@
 |-----------|--------|-------|
 | Tablature Rendering | **[AudioKit/Tablature](https://github.com/AudioKit/Tablature)** (MIT) | SwiftUI-native, banjo instrument preset built-in, 5-string support, live scrolling, theming. Actively maintained (2026). |
 | MIDI Playback | **AVMIDIPlayer + MusicSequence** (built-in) | CoreAudio/AudioToolbox. AVMIDIPlayer plays .mid + SoundFont; MusicSequence for programmatic note/track construction. Zero deps. |
-| SoundFont | **GeneralUser GS** (free, MIT-compatible) | Comprehensive GM sound set; ~30MB .sf2 bundled in app. |
+| SoundFont | **GeneralUser GS** (free, MIT-compatible) | Comprehensive GM sound set; ~30MB .sf2 bundled in app. Bundled version 2.0.3 from https://www.schristiancollins.com/generaluser ; attribution in Resources/GeneralUser-GS-ATTRIBUTION.md
 | Tempo Control | **AVMIDIPlayer.rate** | Native property (0.5×–2.0×), no pitch shift at reasonable rates |
 | Loop Selection | **AVMIDIPlayer.currentPosition** + timer | Seek back to loop start on boundary |
 | Fretboard Display | **Custom SwiftUI Canvas** | Render banjo neck (5 strings, 22 frets) with highlighted positions synced to playback |

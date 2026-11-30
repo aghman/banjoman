@@ -70,6 +70,12 @@ A Mac-native app for banjo tuning, music display, and learning. SwiftUI + MVVM +
 
 **Risk:** Beethoven latency not yet benchmarked against <10ms NFR. Fallback plan: raw `AVAudioEngine` tap + custom YIN.
 
+**Latency Benchmark (ban-if3.3):**
+- Date: 2026-11-29
+- Method: Tuna/YIN with 2048 buffer, synthesized audio, CI host without live mic/audio graph
+- Result: NOT_MEASURABLE — end-to-end mic→needle latency requires device audio hardware and live AVAudioEngine tap; CI/agent host cannot provide meaningful microphone input or real-time audio graph
+- Verdict: FAIL to meet acceptance criteria due to measurement constraints; NFR remains unverified. Recommendation: measure on-device with hardware tap in future sprint.
+
 ### 2. Music Playback (Module B — partial)
 
 **ViewModel:** `PlaybackViewModel` — `@MainActor @Observable`
