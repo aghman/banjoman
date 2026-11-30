@@ -203,6 +203,17 @@ actor ImportService {
                 detail: "the file is too large (\(size) bytes; the limit is \(GuitarProParser.maximumFileSize))")
         }
 
+        // TablEdit 3 (ban-9af.5): the parse is required too — the score metadata
+        // and tuning come from the file, so bytes that are not a readable TEF
+        // are refused with the parser's named error.
+        if format == .tef,
+           let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > TefParser.maximumFileSize {
+            throw TefError.malformed(
+                name: url.lastPathComponent,
+                detail: "the file is too large (\(size) bytes; the limit is \(TefParser.maximumFileSize))")
+        }
+
         let data: Data
         do {
             data = try Data(contentsOf: url, options: .mappedIfSafe)
@@ -227,6 +238,13 @@ actor ImportService {
             guitarPro = try GuitarProParser.analyze(data: data, name: url.lastPathComponent)
         }
 
+        // TablEdit 3 (ban-9af.5): same rule — the title, composer and tuning
+        // come from the score, so the file is parsed before the row is built.
+        var tablEdit: TefSummary?
+        if format == .tef {
+            tablEdit = try TefParser.analyze(data: data, name: url.lastPathComponent)
+        }
+
         let relativePath = fileStore.relativePath(
             hash: Self.sha256Hex(of: data),
             fileExtension: fileExtension)
@@ -244,6 +262,7 @@ actor ImportService {
         }
 
         let details = metadata
+            ?? tablEdit?.importMetadata(fileName: url.lastPathComponent)
             ?? guitarPro?.importMetadata(fileName: url.lastPathComponent)
             ?? ImportMetadata.from(fileName: url.lastPathComponent)
         let song = Song(

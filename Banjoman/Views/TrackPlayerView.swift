@@ -20,9 +20,7 @@ struct TrackPlayerView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     nowPlaying
 
-                    MiniTabPreview(notes: playback.currentTrack?.title ?? "no track",
-                                   lineCount: 5,
-                                   showsLabel: true)
+                    TablatureView(tablature: playback.tablature, playback: playback)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
 

@@ -107,9 +107,13 @@ struct TrackPreviewPane: View {
     }
 }
 
-/// Stand-in for the tab renderer (Module B's AudioKit/Tablature integration
-/// is separate work): a small fretboard-roll sketch plus a status label.
-/// Sized by the container, so the preview pane and the full player share it.
+/// Stand-in for the tab roll in the narrow preview pane: a small fretboard
+/// sketch plus a status label. Sized by the container, so the pane and any
+/// compact host can share it.
+///
+/// The real renderer is `TablatureView` (ban-3pc.1), which the full player now
+/// uses. This sketch stays because the preview column is too narrow to read a
+/// scrolling roll; swapping it is a layout call, not a renderer gap.
 struct MiniTabPreview: View {
     let notes: String
     var lineCount: Int = 5
@@ -156,7 +160,7 @@ struct MiniTabPreview: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
             if showsLabel {
-                Text("Tab preview placeholder — renderer pending")
+                Text("Compact preview — open the player for scrolling tab")
                     .font(.caption2)
                     .foregroundColor(Color(hex: "9A9A9A"))
             }

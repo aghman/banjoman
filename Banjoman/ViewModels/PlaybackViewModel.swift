@@ -41,6 +41,15 @@ final class PlaybackViewModel {
     /// `true` when a complete loop range is set (both ends).
     var isLoopActive: Bool { loopStart != nil && loopEnd != nil }
 
+    /// Scrolling tablature for the loaded track (ban-3pc.1).
+    ///
+    /// Owned here rather than by the view: the player is app-owned and
+    /// survives view switches, so tab state is identical in the full player and
+    /// anywhere else that binds to this model, and it cannot be reset by a
+    /// navigation pop. Built in `init` so it resolves paths against the same
+    /// Documents directory the player does.
+    let tablature: TablatureViewModel
+
     /// Called when a playback session ends — stop, a new load, natural end —
     /// with the time actually spent playing. The app wires this to the practice
     /// log (ban-02f.4). Not observed state: it is a side-channel, not UI.
@@ -69,8 +78,16 @@ final class PlaybackViewModel {
     ///   controllable clock so a session's duration can be asserted without
     ///   waiting.
     init(documentsDirectory: URL? = nil, now: @escaping () -> Date = Date.init) {
-        self.documentsDirectory = documentsDirectory
-            ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        // No force-unwrap: this line runs before any view exists, and a
+        // container that cannot be resolved should degrade to a writable
+        // fallback rather than trap at launch. `TablatureViewModel` inherits the
+        // same resolved directory, so the tab reads the same path the player
+        // plays (ban-3pc.1 review MINOR).
+        let documents = documentsDirectory
+            ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        self.documentsDirectory = documents
+        self.tablature = TablatureViewModel(documentsDirectory: documents)
         self.now = now
     }
 
@@ -109,6 +126,11 @@ final class PlaybackViewModel {
             position = 0
             state = .stopped
             errorMessage = nil
+            // Tab (ban-3pc.1): fret the file we just loaded. Started as a task
+            // so the transport becomes interactive before a long tune finishes
+            // parsing.
+            tablature.clear()
+            Task { await self.tablature.load(track: track) }
         } catch {
             duration = 0
             position = 0
@@ -179,6 +201,8 @@ final class PlaybackViewModel {
         position = 0
         previewNotice = nil
         clearLoop()
+        // Tab (ban-3pc.1): no file, no staff.
+        tablature.clear()
         state = .idle
     }
 
@@ -350,6 +374,11 @@ final class PlaybackViewModel {
     }
 
     private func resolveURL(for track: Track) -> URL {
+        // Deliberately a plain join, unlike `TablatureViewModel.resolvedURL`
+        // (ban-3pc.1), which refuses a stored path that escapes Documents: this
+        // is the pre-existing ban-9af behavior every player test depends on, and
+        // AVMIDIPlayer already fails closed on a path it cannot open. Tightening
+        // it is a playback bead, not a tab one.
         documentsDirectory.appendingPathComponent(track.filePath)
     }
 }

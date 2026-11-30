@@ -94,7 +94,6 @@ final class ImportServiceTests: XCTestCase {
             ("Roll.MIDI", "mid"),
             ("Roll.musicxml", "musicxml"),
             ("Roll.xml", "musicxml"),
-            ("Roll.tef", "tef"),
         ]
         for (name, expected) in cases {
             let source = try makeSourceFile(name: name, contents: "bytes-for-\(name)")
@@ -116,8 +115,16 @@ final class ImportServiceTests: XCTestCase {
             XCTAssertEqual(song.title, "Fixture Reel")
         }
 
+        // TablEdit 3 files are parsed too (ban-9af.5), so the .tef case uses
+        // real TEF bytes.
+        let tefSource = try makeSourceFile(
+            name: "Roll.tef", contents: try TefFixtures.data(TefFixtures.banjo))
+        let tefSong = try await service.importFile(at: tefSource)
+        XCTAssertEqual(tefSong.fileFormat, "tef")
+        XCTAssertEqual(tefSong.title, "Banjoman Fixture")
+
         let rowCount = try await repository.count()
-        XCTAssertEqual(rowCount, cases.count + guitarProCases.count)
+        XCTAssertEqual(rowCount, cases.count + guitarProCases.count + 1)
     }
 
     // MARK: - Acceptance: duplicates are refused with a clear message
