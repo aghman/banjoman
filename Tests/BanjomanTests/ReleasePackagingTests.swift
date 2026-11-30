@@ -14,6 +14,10 @@ final class ReleasePackagingTests: XCTestCase {
         XCTAssertTrue(content.contains("package:"), "Makefile should have package target")
         XCTAssertTrue(content.contains("dmg:"), "Makefile should have dmg target")
         XCTAssertTrue(content.contains("release:"), "Makefile should have release target")
+        XCTAssertTrue(content.contains("$(VERSION)"), "Makefile should wire VERSION into Info.plist")
+        XCTAssertTrue(content.contains("$(BUILD_NUM)"), "Makefile should wire BUILD_NUM into Info.plist")
+        XCTAssertTrue(content.contains("$(BUNDLE_ID)"), "Makefile should wire BUNDLE_ID into Info.plist")
+        XCTAssertFalse(content.contains("|| echo \"⚠️ hdiutil not available"), "dmg target should not swallow errors")
     }
 
     func testAppIconExists() throws {
@@ -23,5 +27,15 @@ final class ReleasePackagingTests: XCTestCase {
             .deletingLastPathComponent()
             .appendingPathComponent("Banjoman/Resources/AppIcon.icns")
         XCTAssertTrue(FileManager.default.fileExists(atPath: iconPath.path), "App icon should exist")
+        let attrs = try FileManager.default.attributesOfItem(atPath: iconPath.path)
+        let size = attrs[.size] as? NSNumber ?? 0
+        XCTAssertGreaterThan(size.intValue, 0, "App icon should not be empty")
+        let packagePath = URL(fileURLWithPath: #file)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Package.swift")
+        let pkg = try String(contentsOf: packagePath, encoding: .utf8)
+        XCTAssertTrue(pkg.contains("AppIcon.icns"), "Package.swift should reference AppIcon.icns")
     }
 }

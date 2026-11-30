@@ -81,6 +81,8 @@ app: build
 	rm -rf $(APP_DIR)
 	mkdir -p $(APP_DIR)/Contents/MacOS
 	cp $(BINARY) $(APP_DIR)/Contents/MacOS/Banjoman
+	mkdir -p $(APP_DIR)/Contents/Resources
+	cp -f Banjoman/Resources/AppIcon.icns $(APP_DIR)/Contents/Resources/AppIcon.icns
 	@echo '<?xml version="1.0" encoding="UTF-8"?>'              > $(PLIST)
 	@echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' >> $(PLIST)
 	@echo '<plist version="1.0">'                               >> $(PLIST)
@@ -88,19 +90,21 @@ app: build
 	@echo '    <key>CFBundleExecutable</key>'                    >> $(PLIST)
 	@echo '    <string>Banjoman</string>'                        >> $(PLIST)
 	@echo '    <key>CFBundleIdentifier</key>'                    >> $(PLIST)
-	@echo '    <string>com.banjoman.app</string>'                >> $(PLIST)
+	@echo '    <string>$(BUNDLE_ID)</string>'                >> $(PLIST)
 	@echo '    <key>CFBundleName</key>'                          >> $(PLIST)
 	@echo '    <string>Banjoman</string>'                        >> $(PLIST)
 	@echo '    <key>CFBundleVersion</key>'                       >> $(PLIST)
-	@echo '    <string>1</string>'                               >> $(PLIST)
+	@echo '    <string>$(BUILD_NUM)</string>'                               >> $(PLIST)
 	@echo '    <key>CFBundleShortVersionString</key>'            >> $(PLIST)
-	@echo '    <string>0.1.0</string>'                           >> $(PLIST)
+	@echo '    <string>$(VERSION)</string>'                           >> $(PLIST)
 	@echo '    <key>LSMinimumSystemVersion</key>'                >> $(PLIST)
 	@echo '    <string>14.0</string>'                            >> $(PLIST)
 	@echo '    <key>NSHighResolutionCapable</key>'               >> $(PLIST)
 	@echo '    <true/>'                                          >> $(PLIST)
 	@echo '    <key>NSMicrophoneUsageDescription</key>'          >> $(PLIST)
 	@echo '    <string>Banjoman needs microphone access for the tuner.</string>' >> $(PLIST)
+	@echo '    <key>CFBundleIconName</key>'                      >> $(PLIST)
+	@echo '    <string>AppIcon</string>'                        >> $(PLIST)
 	@echo '</dict>'                                              >> $(PLIST)
 	@echo '</plist>'                                             >> $(PLIST)
 	@echo "✅ $(APP_NAME) created"
@@ -125,7 +129,7 @@ package: app
 dmg: package
 	@echo "💿 Creating DMG $(DMG_NAME)…"
 	@mkdir -p $(PRODUCTS)/dmg
-	@hdiutil create -volname "Banjoman $(VERSION)" -srcfolder $(APP_DIR) -ov -format UDZO $(PRODUCTS)/dmg/$(DMG_NAME) || echo "⚠️ hdiutil not available, DMG skipped"
+	@hdiutil create -volname "Banjoman $(VERSION)" -srcfolder $(APP_DIR) -ov -format UDZO $(PRODUCTS)/dmg/$(DMG_NAME)
 	@echo "✅ DMG created"
 
 release: build package dmg
