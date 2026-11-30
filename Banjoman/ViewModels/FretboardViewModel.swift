@@ -94,7 +94,9 @@ final class FretboardViewModel {
 
     /// Fret raw expected notes (play-along path, no tab document). Notes off
     /// the instrument are skipped — a position that does not exist cannot be
-    /// highlighted, and the count is surfaced as a notice, not a silent drop.
+    /// highlighted, and the drop is surfaced as a notice, not silence: the
+    /// count-bearing form covers partial drops too, where a silent board is
+    /// wrong just quieter (ban-x1n).
     /// Tuning changes arrive through the `tuning` property's `didSet`, so this
     /// stays one fretting pass per load (review rev-20261130-082751-5086 NIT).
     func load(expectedNotes: [PlayAlongNote]) {
@@ -111,9 +113,15 @@ final class FretboardViewModel {
             }
         }
         events = fretted
-        notice = !pendingExpectedNotes.isEmpty && fretted.isEmpty
-            ? "No expected notes fit this fretboard."
-            : nil
+        let dropped = pendingExpectedNotes.count - fretted.count
+        if dropped == 0 {
+            notice = nil
+        } else if fretted.isEmpty {
+            notice = "No expected notes fit this fretboard."
+        } else {
+            notice = "\(dropped) of \(pendingExpectedNotes.count) expected notes "
+                + "do not fit this fretboard."
+        }
     }
 
     // MARK: - Playback sync
@@ -142,6 +150,23 @@ final class FretboardViewModel {
         clock.freeze(at: now)
         clock.isPlaying = isPlaying
         clock.anchoredAt = now
+    }
+
+    /// Tempo flipped without a position change: `setTempo` publishes no tick,
+    /// so this is the only path that keeps the interpolation from running at
+    /// the old rate until the next position arrives (ban-x1n). Folds the
+    /// interpolated point into the anchor first, so the new rate applies from
+    /// where the music actually is.
+    func setRate(_ rate: Double, at now: Date = Date()) {
+        clock.applyRate(rate, at: now)
+    }
+
+    /// Arm/disarm the loop clamp: extrapolation stops at `end` until the wrap
+    /// tick re-anchors at the loop start (ban-x1n; the exactness of the wrap
+    /// itself is ban-9af.7). `nil` clears it — a cleared or incomplete loop
+    /// range must not leave the board pinned.
+    func setLoopEnd(_ end: TimeInterval?) {
+        clock.loopEnd = end
     }
 
     /// The frame to draw at wall time `now`. Pure read: it never mutates, so a

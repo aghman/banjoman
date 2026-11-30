@@ -77,6 +77,13 @@ struct FretboardClock: Equatable, Sendable {
     var isPlaying = false
     /// `AVMIDIPlayer.rate` at the anchor (tempo multiplier).
     var rate = 1.0
+    /// Loop end, seconds on the timeline; nil when no loop is armed. While
+    /// playing, extrapolation clamps at it (never pulling an anchor already
+    /// past it backwards): the wrap tick is the player's own 0.1 s beat, so
+    /// without the clamp the board can light post-loop notes for up to a tick
+    /// before `tickProgress` publishes the wrapped position (ban-x1n; loop
+    /// exactness itself is ban-9af.7).
+    var loopEnd: TimeInterval?
 
     /// Timeline time at wall time `now`.
     ///
@@ -87,7 +94,21 @@ struct FretboardClock: Equatable, Sendable {
     func time(now: Date) -> TimeInterval {
         guard isPlaying else { return position }
         let elapsed = max(0, now.timeIntervalSince(anchoredAt))
-        return position + elapsed * rate
+        var t = position + elapsed * rate
+        if let end = loopEnd, position < end, t > end { t = end }
+        return t
+    }
+
+    /// Swap the extrapolation rate mid-play. `setTempo` publishes no position,
+    /// so a clock that only re-anchors on ticks would run at the old rate for
+    /// up to 0.1 s; freezing first folds the interpolated point into the anchor
+    /// so the new rate applies from where the music actually is, not from the
+    /// stale tick. Idempotent; while stopped the rate simply waits for resume.
+    mutating func applyRate(_ newRate: Double, at now: Date) {
+        let clamped = newRate > 0 ? newRate : 1
+        guard clamped != rate else { return }
+        if isPlaying { freeze(at: now) }
+        rate = clamped
     }
 
     /// Re-anchor to a freshly published position.

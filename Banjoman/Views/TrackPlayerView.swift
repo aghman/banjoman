@@ -40,6 +40,14 @@ struct TrackPlayerView: View {
                                     isPlaying: playback.isPlaying,
                                     rate: playback.tempo)
                             }
+                            .onChange(of: playback.tempo) { _, newRate in
+                                // Tempo changes publish no position: without
+                                // this the clock extrapolates at the old rate
+                                // until the next 0.1 s tick (ban-x1n).
+                                playback.fretboard.setRate(newRate)
+                            }
+                            .onChange(of: playback.loopStart) { _, _ in syncLoopClamp() }
+                            .onChange(of: playback.loopEnd) { _, _ in syncLoopClamp() }
                             .onChange(of: playback.tablature.document) { _, document in
                                 playback.fretboard.load(document: document)
                             }
@@ -56,6 +64,7 @@ struct TrackPlayerView: View {
                                     to: playback.position,
                                     isPlaying: playback.isPlaying,
                                     rate: playback.tempo)
+                                syncLoopClamp()
                             }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,6 +89,17 @@ struct TrackPlayerView: View {
             playback.markPlayerPresented()
             playback.loadSoundFont()
         }
+    }
+
+    // MARK: - Fretboard sync (ban-x1n)
+
+    /// Pushes the loop boundary into the fretboard clock, and only when the
+    /// range is complete: a pending "B without A" is stored for the next mark
+    /// but never loops, so it must not clamp extrapolation either (the wrap
+    /// itself stays `PlaybackViewModel.tickProgress`'s job — loop exactness is
+    /// ban-9af.7).
+    private func syncLoopClamp() {
+        playback.fretboard.setLoopEnd(playback.isLoopActive ? playback.loopEnd : nil)
     }
 
     // MARK: - Header

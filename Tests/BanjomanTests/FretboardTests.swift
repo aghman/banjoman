@@ -29,19 +29,27 @@ final class FretboardTests: XCTestCase {
     /// Quarter-note melody walking up the neck, one note per beat at 120 BPM,
     /// fretted through the tab's own rule so string/fret is exactly what the
     /// document would print.
-    private func melodyDocument(beats: Int = 8) -> TablatureDocument {
+    ///
+    /// `offsetFrames` phases every note off the grids by a whole number of
+    /// display frames. Times stay integer-frame-exact (`Double(n)/60` of whole
+    /// frame counts), so no walk can fail on binary drift; the offset only
+    /// moves boundaries off the player's 0.1 s tick grid, which is what makes
+    /// the AC walk a discriminating red-check (ban-x1n).
+    private func melodyDocument(beats: Int = 8, offsetFrames: Int = 0) -> TablatureDocument {
         let pitches = [55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74]
+        let framesPerBeat = Int(beat * 60)   // 30 at 120 BPM / 60 fps
         var notes: [TablatureNote] = []
         for index in 0..<beats {
             let midi = pitches[index % pitches.count]
             let position = TablatureFretting.bestPosition(forMIDI: midi, tuning: .openG)!
             notes.append(TablatureNote(
                 id: index, string: position.string, fret: position.fret,
-                midiNote: midi, time: Double(index) * beat, duration: beat))
+                midiNote: midi,
+                time: Double(index * framesPerBeat + offsetFrames) / 60, duration: beat))
         }
         return TablatureDocument(
             tuning: .openG, notes: notes,
-            duration: Double(beats) * beat,
+            duration: Double(beats * framesPerBeat + offsetFrames) / 60,
             secondsPerMeasure: beat * 4,
             unplayableNoteCount: 0)
     }
@@ -144,6 +152,27 @@ final class FretboardTests: XCTestCase {
         XCTAssertNotNil(fretboard.notice, "a dropped note must be stated, not silent")
     }
 
+    /// ban-x1n: the notice used to fire only when ALL notes failed fretting.
+    /// A partial silent drop is wrong just quieter — it must state the count.
+    func testPartialDropSurfacesCountBearingNotice() {
+        let fretboard = FretboardViewModel()
+        fretboard.load(expectedNotes: [
+            PlayAlongNote(midiNote: 60, start: 0, duration: 0.5),    // fits: 2:1
+            PlayAlongNote(midiNote: 30, start: 0.5, duration: 0.5),  // below the neck
+            PlayAlongNote(midiNote: 67, start: 1.0, duration: 0.5),  // fits: 5th string open
+        ])
+        XCTAssertEqual(fretboard.events.count, 2, "the frettable notes still light")
+        XCTAssertEqual(fretboard.notice, "1 of 3 expected notes do not fit this fretboard.",
+                       "a silent partial drop is the defect this closes")
+        // Nothing dropped: the notice stays clear (no false alarm on a good run).
+        fretboard.load(expectedNotes: [
+            PlayAlongNote(midiNote: 60, start: 0, duration: 0.5),
+            PlayAlongNote(midiNote: 67, start: 0.5, duration: 0.5),
+        ])
+        XCTAssertEqual(fretboard.events.count, 2)
+        XCTAssertNil(fretboard.notice)
+    }
+
     func testDronePositionsBelowTheFifthFretNeverHighlight() {
         // A hand-built impossible event (5th string, fret 2) must not render,
         // whatever produced it: the geometry does not have that position.
@@ -185,6 +214,63 @@ final class FretboardTests: XCTestCase {
         fretboard.sync(to: 1.0, isPlaying: true, rate: 2, at: date(1.0))
         let frame = fretboard.frame(at: date(1.5))
         XCTAssertEqual(frame.time, 2.0, accuracy: 1e-9)
+    }
+
+    /// ban-x1n: `setTempo` publishes no position, so a clock re-anchored only
+    /// by position ticks extrapolates at the OLD rate until the next one, up
+    /// to 0.1 s. `setRate` folds the interpolated point into the anchor and
+    /// switches the rate on the frame the tempo changes.
+    func testTempoChangeMidPlaySwitchesExtrapolationRateWithoutATick() {
+        let fretboard = FretboardViewModel()
+        fretboard.sync(to: 1.0, isPlaying: true, rate: 1, at: date(1.0))
+        // 0.4 s of wall time passes at rate 1 before the tempo change.
+        XCTAssertEqual(fretboard.frame(at: date(1.4)).time, 1.4, accuracy: 1e-9)
+        fretboard.setRate(2, at: date(1.4))
+        // One frame later the timeline moves at 2× from the FOLD POINT (1.4);
+        // the old wiring would still read 1× until the next position tick.
+        let frame = fretboard.frame(at: date(1.4 + frameSeconds))
+        XCTAssertEqual(frame.time, 1.4 + 2 * frameSeconds, accuracy: 1e-9)
+        // Idempotent, and survives the next stale tick re-anchoring at the
+        // new rate (the position handler passes `playback.tempo`).
+        fretboard.setRate(2, at: date(1.45))
+        fretboard.sync(to: 1.0, isPlaying: true, rate: 2, at: date(1.5))
+        XCTAssertEqual(fretboard.frame(at: date(1.6)).time, 1.2, accuracy: 1e-9)
+        // While stopped there is nothing to fold — the rate just waits for
+        // the next play, the frozen position untouched. Pausing at 1.7 folds
+        // 1.0 + 0.2×2 = 1.4 into the anchor.
+        fretboard.setPlaying(false, at: date(1.7))
+        fretboard.setRate(0.5, at: date(1.8))
+        XCTAssertEqual(fretboard.frame(at: date(3)).time, 1.4, accuracy: 1e-9)
+        fretboard.setPlaying(true, at: date(3))
+        XCTAssertEqual(fretboard.frame(at: date(4)).time, 1.9, accuracy: 1e-9)
+    }
+
+    /// ban-x1n: with a loop armed, the window between the last tick before a
+    /// wrap and the wrap itself must not extrapolate past the loop end. The
+    /// wrap tick (`tickProgress` publishes the loop start) re-anchors the
+    /// clock, so the clamp only holds the gap; clearing the loop releases it.
+    func testLoopEndClampsExtrapolationUntilTheWrapTick() {
+        let fretboard = FretboardViewModel()
+        fretboard.load(document: melodyDocument(beats: 8))
+        fretboard.sync(to: 3.4, isPlaying: true, rate: 1, at: date(3.4))
+        fretboard.setLoopEnd(3.5)
+        // 0.2 s of wall time past the anchor would extrapolate to 3.6; the
+        // clamp holds the board at the boundary instead of a phantom note.
+        XCTAssertEqual(fretboard.frame(at: date(3.6)).time, 3.5, accuracy: 1e-9)
+        // The wrap tick lands the anchor at the loop start; extrapolation
+        // resumes from there and the still-armed clamp does not drag it back.
+        fretboard.sync(to: 1.5, isPlaying: true, rate: 1, at: date(3.6))
+        XCTAssertEqual(fretboard.frame(at: date(3.7)).time, 1.6, accuracy: 1e-9)
+        // Disarming releases the clamp.
+        fretboard.setLoopEnd(nil)
+        fretboard.sync(to: 3.4, isPlaying: true, rate: 1, at: date(4.0))
+        XCTAssertEqual(fretboard.frame(at: date(4.2)).time, 3.6, accuracy: 1e-9)
+        // A paused clock keeps its position even past an armed boundary — the
+        // clamp bounds extrapolation, not the published truth. Pausing at 4.3
+        // folds 3.4 + 0.3 = 3.7 (past the 2.0 boundary) and it stays put.
+        fretboard.setLoopEnd(2.0)
+        fretboard.setPlaying(false, at: date(4.3))
+        XCTAssertEqual(fretboard.frame(at: date(9)).time, 3.7, accuracy: 1e-9)
     }
 
     func testPausedClockFreezesAtTheInterpolatedTime() {
@@ -242,17 +328,53 @@ final class FretboardTests: XCTestCase {
 
     // MARK: - Acceptance criterion
 
+    /// Replay of the AC walk for any fixture, counting the frames where a
+    /// STALE-TICK clock (one that just returns the last published position)
+    /// lights the wrong set. This is the fixture's discriminating power,
+    /// pinned as a test (ban-x1n): on the grid-aligned default it is zero — a
+    /// non-interpolating clock passes that walk, which is exactly the red-check
+    /// defect the review flagged — and nonzero once phases sit off the ticks.
+    private func staleTickRedFrames(of document: TablatureDocument) -> Int {
+        let tick = 0.1
+        let total = document.duration
+        let tickCount = Int((total / tick).rounded()) + 1
+        let frameCount = Int((total / frameSeconds).rounded()) + 1
+        var nowIndex = 1
+        var lastPublished = 0.0
+        var red = 0
+        for frameIndex in 0...frameCount {
+            let time = Double(frameIndex) / 60
+            while nowIndex <= tickCount, Double(nowIndex) / 10 <= time + 1e-12 {
+                lastPublished = min(Double(nowIndex) / 10, total)
+                nowIndex += 1
+            }
+            let stale = Set(document.activeNotes(at: lastPublished).map { "\($0.string):\($0.fret)" })
+            let sounding = Set(document.activeNotes(at: time).map { "\($0.string):\($0.fret)" })
+            if stale != sounding { red += 1 }
+        }
+        return red
+    }
+
+    func testACFixturePhasesOffTheTickGridSoTheRedCheckDiscriminates() {
+        XCTAssertEqual(staleTickRedFrames(of: melodyDocument(beats: 16)), 0,
+                       "the old grid-aligned fixture cannot fail a stale clock — keep this as the counter-example the offset exists for")
+        XCTAssertGreaterThan(staleTickRedFrames(of: melodyDocument(beats: 16, offsetFrames: 3)), 0,
+                             "the phased fixture must light the wrong set whenever the clock stops interpolating")
+    }
+
     /// AC: "Highlights match sounding notes within one frame at 120 BPM."
     ///
     /// The scenario is the real one: audio advances continuously, the player
     /// publishes `position` on its 0.1 s tick, and the canvas renders a frame
     /// every 1/60 s. At every display frame the lit set must equal what is
-    /// actually sounding at that instant. If the clock stopped interpolating
-    /// (returned the tick position), the frames between a note boundary and
-    /// the next tick go red — verified by reverting `FretboardClock.time` and
-    /// watching this test fail at frame 30 (t = 0.5 s, onset of note 1).
+    /// actually sounding at that instant. The fixture is phased 3 frames
+    /// (0.05 s) off the tick grid — boundaries land on exact frame times but
+    /// on no tick, so the walk fails a clock that stopped interpolating on
+    /// 50 frames (counted via `staleTickRedFrames`, and once directly by
+    /// reverting `FretboardClock.time` to the stale position) and passes the
+    /// interpolating clock with zero.
     func testHighlightsMatchSoundingNotesEveryFrameAt120BPM() {
-        let document = melodyDocument(beats: 16)   // 8 s of music, 480 frames
+        let document = melodyDocument(beats: 16, offsetFrames: 3)  // 8.05 s, 484 frames
         let fretboard = FretboardViewModel()
         fretboard.load(document: document)
 
@@ -260,8 +382,9 @@ final class FretboardTests: XCTestCase {
         let total = document.duration
         fretboard.sync(to: 0, isPlaying: true, rate: 1, at: date(0))
 
-        // Integer-based times: boundaries (multiples of 0.5 s) are exact in
-        // both grids, so no test can fail on binary drift.
+        // Integer-based times: boundaries (30n + 3 frames) are exact on the
+        // frame grid, so no test can fail on binary drift; they miss the tick
+        // grid on purpose — that phase is what makes this walk red-check-capable.
         let tickCount = Int((total / tick).rounded()) + 1
         let frameCount = Int((total / frameSeconds).rounded()) + 1
         var nowIndex = 1   // the first tick lands one tick after play() at 0

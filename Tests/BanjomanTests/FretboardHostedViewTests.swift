@@ -179,6 +179,70 @@ final class FretboardHostedViewTests: XCTestCase {
         XCTAssertTrue(playback.fretboard.events.isEmpty)
     }
 
+    /// ban-x1n: the hosted `TrackPlayerView` re-anchors the fretboard clock on
+    /// TEMPO and LOOP edits, not only position ticks — `setTempo` and the loop
+    /// marks publish no position, so no other handler can reach the clock.
+    /// Deleting the `.onChange(of: playback.tempo)` or loop handlers leaves
+    /// the rate at 1 / the clamp nil here (red-check path).
+    @MainActor
+    func testHostedPlayerReanchorsFretboardOnTempoAndLoop() throws {
+        let url = try writeMIDI(to: "Imports/songs/fret-anchor.mid")
+        let filePath = url.path.replacingOccurrences(of: workspace.path + "/", with: "")
+        let track = Track(
+            id: 43, title: "Reanchor Reel", tuning: "Open G",
+            filePath: filePath, fileType: .midi)
+
+        let playback = try runMain {
+            let model = PlaybackViewModel(documentsDirectory: self.workspace)
+            await model.load(track: track)
+            return model
+        }
+        XCTAssertGreaterThan(playback.duration, 1, "the fixture carries a real timeline")
+        _ = host(TrackPlayerView(playback: playback))
+        pump(for: 0.6)
+
+        // No progress timer is running (playback never started), so any rate
+        // or clamp change below can only have come from the view's handlers.
+        try runMain {
+            playback.fretboard.sync(to: 1.0, isPlaying: true, rate: 1, at: Date())
+        }
+        pump(for: 0.2)
+        try runMain { playback.setTempo(1.8) }
+        pump(for: 0.4)
+        XCTAssertEqual(playback.fretboard.clock.rate, 1.8, accuracy: 1e-9,
+                       "the hosted view must hand tempo edits to the clock at once")
+        XCTAssertGreaterThanOrEqual(playback.fretboard.clock.position, 1.0,
+                                    "the fold keeps the interpolated point — no rewind to the tick")
+        XCTAssertLessThan(playback.fretboard.clock.position, 2.0)
+
+        // Arm a complete loop: the clock clamps extrapolation at its end.
+        try runMain { playback.setLoopRange(start: 1.2, end: 3.4) }
+        pump(for: 0.4)
+        XCTAssertEqual(try XCTUnwrap(playback.fretboard.clock.loopEnd), 3.4, accuracy: 1e-9)
+
+        // A pending "B without A" loops nothing, so it must clamp nothing.
+        try runMain { playback.clearLoop() }
+        pump(for: 0.4)
+        XCTAssertNil(playback.fretboard.clock.loopEnd)
+        try runMain { playback.seek(to: 1.0); playback.markLoopEnd() }
+        pump(for: 0.4)
+        XCTAssertEqual(try XCTUnwrap(playback.loopEnd), 1.0, accuracy: 1e-9, "the pending end is stored")
+        XCTAssertNil(playback.fretboard.clock.loopEnd,
+                     "an incomplete range never wraps, so the board must not pin")
+        // Completing the range from an earlier position arms it — the clamp
+        // arrives through the loopStart handler, not with the end itself.
+        try runMain { playback.seek(to: 0.4); playback.markLoopStart() }
+        pump(for: 0.4)
+        XCTAssertTrue(playback.isLoopActive)
+        XCTAssertEqual(try XCTUnwrap(playback.fretboard.clock.loopEnd), 1.0, accuracy: 1e-9,
+                       "completing the range arms the clamp too")
+
+        // Clearing disarms.
+        try runMain { playback.clearLoop() }
+        pump(for: 0.4)
+        XCTAssertNil(playback.fretboard.clock.loopEnd)
+    }
+
     // MARK: - Play-along
 
     /// AC wiring, play-along path: a run's expected notes reach the fretboard
