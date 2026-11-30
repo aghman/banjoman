@@ -95,7 +95,11 @@ struct FretboardClock: Equatable, Sendable {
         guard isPlaying else { return position }
         let elapsed = max(0, now.timeIntervalSince(anchoredAt))
         var t = position + elapsed * rate
-        if let end = loopEnd, position < end, t > end { t = end }
+        // `<=` not `<`: an anchor landing exactly on the boundary (freeze during
+        // the clamp window, pause-resume, or seek to loopEnd) must clamp too —
+        // only an anchor strictly past it is the player's truth to preserve
+        // (review rev-20261130-113525-5917 MINOR, ban-3pc.6).
+        if let end = loopEnd, position <= end, t > end { t = end }
         return t
     }
 

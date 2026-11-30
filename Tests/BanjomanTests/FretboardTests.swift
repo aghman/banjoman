@@ -273,6 +273,58 @@ final class FretboardTests: XCTestCase {
         XCTAssertEqual(fretboard.frame(at: date(9)).time, 3.7, accuracy: 1e-9)
     }
 
+    /// ban-3pc.6 (review rev-20261130-113525-5917 MINOR on ban-x1n): an anchor
+    /// sitting EXACTLY on loopEnd must clamp too. The old predicate was
+    /// `position < end`, so the three reachable landing paths — `applyRate`/
+    /// freeze during the clamp window, pause-resume at the boundary, and a seek
+    /// to loopEnd — extrapolated free for up to one tick and could light
+    /// phantom post-loop notes. Each path is pinned here, plus the invariant
+    /// the clamp must NOT break: an anchor strictly past the boundary is the
+    /// player's published truth and is never pulled backwards.
+    func testAnchorExactlyAtLoopEndStillClampsExtrapolation() {
+        // Path 1: tempo change during the clamp window. `applyRate` freezes
+        // first, and the frozen point is the clamped time — exactly end.
+        let fretboard = FretboardViewModel()
+        fretboard.sync(to: 3.4, isPlaying: true, rate: 1, at: date(3.4))
+        fretboard.setLoopEnd(3.5)
+        fretboard.setRate(2, at: date(3.6))
+        XCTAssertEqual(fretboard.clock.position, 3.5, accuracy: 1e-12,
+                       "the fold lands the anchor exactly on the boundary")
+        // The new rate must not run free past the boundary before the wrap tick.
+        XCTAssertEqual(fretboard.frame(at: date(3.7)).time, 3.5, accuracy: 1e-9)
+        for t in stride(from: 3.7, through: 4.19, by: frameSeconds) {
+            XCTAssertLessThanOrEqual(fretboard.clock.time(now: date(t)), 3.5 + 1e-12,
+                                     "no frame before the wrap tick may exceed loopEnd")
+        }
+        // The wrap tick re-anchors at the loop start; playback resumes at the
+        // new rate and the still-armed boundary does not drag it back.
+        fretboard.sync(to: 1.5, isPlaying: true, rate: 2, at: date(4.2))
+        XCTAssertEqual(fretboard.frame(at: date(4.3)).time, 1.7, accuracy: 1e-9)
+
+        // Path 2: pause/resume in the clamp window. Pausing at 3.6 folds the
+        // clamped 3.5 into the anchor; resuming must hold there, not advance.
+        let paused = FretboardViewModel()
+        paused.sync(to: 3.4, isPlaying: true, rate: 1, at: date(3.4))
+        paused.setLoopEnd(3.5)
+        paused.setPlaying(false, at: date(3.6))
+        XCTAssertEqual(paused.clock.position, 3.5, accuracy: 1e-12)
+        paused.setPlaying(true, at: date(4.0))
+        XCTAssertEqual(paused.frame(at: date(4.25)).time, 3.5, accuracy: 1e-9)
+
+        // Path 3: seek (re-anchor while playing) to exactly loopEnd.
+        let seeked = FretboardViewModel()
+        seeked.setLoopEnd(2.0)
+        seeked.sync(to: 2.0, isPlaying: true, rate: 1, at: date(5.0))
+        XCTAssertEqual(seeked.frame(at: date(5.5)).time, 2.0, accuracy: 1e-9)
+
+        // Preserved invariant: an anchor strictly PAST the boundary (the
+        // player's truth, e.g. a seek or a paused position) never clamps back.
+        let past = FretboardViewModel()
+        past.setLoopEnd(2.0)
+        past.sync(to: 2.4, isPlaying: true, rate: 1, at: date(6.0))
+        XCTAssertEqual(past.frame(at: date(6.3)).time, 2.7, accuracy: 1e-9)
+    }
+
     func testPausedClockFreezesAtTheInterpolatedTime() {
         let fretboard = FretboardViewModel()
         fretboard.sync(to: 2.0, isPlaying: true, rate: 1, at: date(2.0))
