@@ -65,6 +65,13 @@ final class PlaybackViewModel {
         return false
     }
 
+    /// `true` while the 0.1 s progress timer is scheduled.
+    ///
+    /// Internal and read-only: a stopped transport's ticks are no-ops, so
+    /// `position` cannot show whether the timer is still alive. ban-bo3 needs
+    /// that bit to prove the natural-completion path cancels it.
+    var isProgressTimerRunning: Bool { progressTimer != nil }
+
     /// Called when a playback session ends — stop, a new load, natural end —
     /// with the time actually spent playing. The app wires this to the practice
     /// log (ban-02f.4). Not observed state: it is a side-channel, not UI.
@@ -162,8 +169,7 @@ final class PlaybackViewModel {
         player.play {
             // Completion — playback ended naturally; the session is over.
             Task { @MainActor in
-                self.endPlaybackSession()
-                self.state = .stopped
+                self.finishNaturally()
             }
         }
         startProgressTimer()
@@ -192,8 +198,7 @@ final class PlaybackViewModel {
         player.currentPosition = player.currentPosition
         player.play {
             Task { @MainActor in
-                self.endPlaybackSession()
-                self.state = .stopped
+                self.finishNaturally()
             }
         }
         startProgressTimer()
@@ -221,6 +226,19 @@ final class PlaybackViewModel {
         tablature.clear()
         fretboard.clear()
         state = .idle
+    }
+
+    /// Natural end of playback: the file ran to completion (the `play`
+    /// completion handler, from both `play()` and `resume()`).
+    ///
+    /// Invalidates the 0.1 s progress timer as well as ending the session and
+    /// stopping the transport. Leaving it scheduled — the pre-ban-bo3 behavior
+    /// — kept the timer firing no-op ticks (they early-return on a non-`.playing`
+    /// state) until the next stop/pause/load.
+    private func finishNaturally() {
+        stopProgressTimer()
+        endPlaybackSession()
+        state = .stopped
     }
 
     /// Records a muted "not previewable yet" notice (ban-9af.7 review MINOR).
