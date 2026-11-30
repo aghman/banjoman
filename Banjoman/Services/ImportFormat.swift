@@ -48,6 +48,6 @@ enum ImportFormat: String, CaseIterable, Sendable {
 
     /// One line naming the accepted formats, used in error and helper text.
     static var supportedDescription: String {
-        ".tef, .musicxml, .gp5, .gp, .mid"
+        ".tef, .musicxml, .gp5, .gpx, .gp, .mid"
     }
 }

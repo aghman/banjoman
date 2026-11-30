@@ -28,6 +28,8 @@ struct GuitarProTrack: Sendable, Equatable {
     /// Drum track: `1` in the track flags, or General MIDI's percussion
     /// channel (10 — index 9). Guitar Pro writes both; a score authored with
     /// the drum kit on a non-default channel only carries the channel.
+    /// The channel field is stored 1-based on disk (PyGuitarPro reads it as
+    /// `readInt() - 1`), so percussion tracks carry `10` in the file.
     let isPercussion: Bool
     /// The track is flagged as a banjo (`0x04` in the track flags).
     let isBanjo: Bool
@@ -360,7 +362,11 @@ enum GuitarProParser {
                 if stringIndex < stringCount { tuning.append(note) }
             }
             _ = try reader.i32()                          // MIDI port
-            let midiChannel = try reader.i32()            // MIDI channel (0-based)
+            // The channel is stored 1-based on disk (PyGuitarPro decodes it as
+            // `readInt() - 1`), so a track on the UI's channel 1 carries `1`.
+            // Decoding it here keeps a melodic track on UI channel 9 from
+            // being mistaken for the drum kit.
+            let midiChannelIndex = try reader.i32() - 1
             _ = try reader.i32()                          // effect channel
             // Display-only instrument geometry: clamp instead of trusting the
             // file, so a crafted header cannot put 4 billion frets on a row.
@@ -392,8 +398,11 @@ enum GuitarProParser {
                 stringCount: stringCount,
                 tuning: tuning,
                 // Either signal marks a drum track: the flag most files set,
-                // or channel 10 (index 9), where General MIDI keeps percussion.
-                isPercussion: flags & 0x01 != 0 || midiChannel == 9,
+                // or General MIDI channel 10 (index 9), where percussion
+                // lives. Guitar Pro addresses 64 channels (4 ports × 16), so
+                // the index is compared modulo 16 like the reference reader.
+                isPercussion: flags & 0x01 != 0
+                    || (midiChannelIndex >= 0 && midiChannelIndex % 16 == 9),
                 isBanjo: flags & 0x04 != 0,
                 fretCount: fretCount,
                 capo: capo))

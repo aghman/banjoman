@@ -283,6 +283,8 @@ final class GuitarProParserTests: XCTestCase {
         var name: String
         /// `stringCount` open strings, in the file's order (7 slots on disk).
         var tuning: [Int]
+        /// The raw MIDI channel field as stored on disk — Guitar Pro writes it
+        /// 1-based, so the drum kit's channel 10 is `10`, not `9`.
         var channel: Int
         var fretCount: Int = 22
         var capo: Int = 0
@@ -399,8 +401,8 @@ final class GuitarProParserTests: XCTestCase {
         let data = minimalScore(
             measures: [measureHeader(flags: 0, body: [])],
             tracks: [
-                TrackSpec(flags: 0x01, name: "Drums", tuning: [36, 38, 42, 46, 49, 51], channel: 9, fretCount: 0),
-                TrackSpec(flags: 0x04, name: "Banjo", tuning: openGTuning, channel: 0),
+                TrackSpec(flags: 0x01, name: "Drums", tuning: [36, 38, 42, 46, 49, 51], channel: 10, fretCount: 0),
+                TrackSpec(flags: 0x04, name: "Banjo", tuning: openGTuning, channel: 1),
             ])
 
         let summary = try GuitarProParser.analyze(data: data, name: "DrumsFirst.gp5")
@@ -413,11 +415,11 @@ final class GuitarProParserTests: XCTestCase {
     }
 
     func testPercussionChannelAloneMarksADrumTrack() throws {
-        // No flags bit, channel 10 (index 9) only.
+        // No flags bit, channel 10 on disk (1-based, so raw 10 = index 9) only.
         let data = minimalScore(
             measures: [measureHeader(flags: 0, body: [])],
             tracks: [
-                TrackSpec(flags: 0, name: "Kit", tuning: [36, 38, 42, 46, 49, 51], channel: 9, fretCount: 0),
+                TrackSpec(flags: 0, name: "Kit", tuning: [36, 38, 42, 46, 49, 51], channel: 10, fretCount: 0),
             ])
 
         let summary = try GuitarProParser.analyze(data: data, name: "KitOnly.gp5")
@@ -426,6 +428,23 @@ final class GuitarProParserTests: XCTestCase {
         // All-percussion: no tuning is invented for the row.
         XCTAssertNil(summary.importMetadata(fileName: "KitOnly.gp5").tuning)
         XCTAssertEqual(summary.importMetadata(fileName: "KitOnly.gp5").title, "Synthetic Score")
+    }
+
+    func testMelodicTrackOnChannelNineIsNotPercussion() throws {
+        // The channel is 1-based on disk, so raw 9 is the UI's channel 9 — a
+        // melodic track, not the drum kit. Reading the field as 0-based would
+        // drop this banjo's tuning from the library row.
+        let data = minimalScore(
+            measures: [measureHeader(flags: 0, body: [])],
+            tracks: [
+                TrackSpec(flags: 0x04, name: "Banjo", tuning: openGTuning, channel: 9),
+            ])
+
+        let summary = try GuitarProParser.analyze(data: data, name: "ChannelNine.gp5")
+
+        XCTAssertFalse(summary.tracks[0].isPercussion)
+        XCTAssertEqual(summary.primaryTrack?.name, "Banjo")
+        XCTAssertEqual(summary.importMetadata(fileName: "ChannelNine.gp5").tuning, "Open G")
     }
 
     func testMeasureHeaderFlagsAreSkippedInFileOrder() throws {
@@ -440,7 +459,7 @@ final class GuitarProParserTests: XCTestCase {
             body: [6, 2] + gpString("A") + [0, 0, 0, 0] + [255, 0, 1] + [0, 0, 0, 0])
         let data = minimalScore(
             measures: [first, second],
-            tracks: [TrackSpec(flags: 0x04, name: "Banjo", tuning: openGTuning, channel: 0)])
+            tracks: [TrackSpec(flags: 0x04, name: "Banjo", tuning: openGTuning, channel: 1)])
 
         let summary = try GuitarProParser.analyze(data: data, name: "Flags.gp5")
 
