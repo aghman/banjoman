@@ -5,6 +5,7 @@ import Foundation
 enum PlayAlongMIDIError: LocalizedError, Equatable {
     case unreadable(name: String, reason: String)
     case noNotes(name: String)
+    case tooLarge(name: String, bytes: Int, limit: Int)
 
     var errorDescription: String? {
         switch self {
@@ -12,6 +13,8 @@ enum PlayAlongMIDIError: LocalizedError, Equatable {
             return "“\(name)” could not be read as MIDI: \(reason)"
         case .noNotes(let name):
             return "“\(name)” contains no notes to play along with."
+        case .tooLarge(let name, let bytes, let limit):
+            return "“\(name)” is too large for play-along (\(bytes) bytes; the limit is \(limit))."
         }
     }
 }
@@ -25,10 +28,20 @@ enum PlayAlongMIDIError: LocalizedError, Equatable {
 /// call, so no CoreAudio handle escapes.
 enum PlayAlongMIDI {
 
+    /// Largest file the play-along reader will load.
+    ///
+    /// The file is user-selected, so it can be any size at all; a Standard MIDI
+    /// File is a few hundred KB. 16 MiB matches `TablatureBuilder.maximumFileSize`
+    /// (the other reader of the same files) and keeps an oversized pick from
+    /// being walked note-by-note on the main actor.
+    static let maximumFileSize = 16 << 20
+
     static func notes(fileAt url: URL) throws -> [PlayAlongNote] {
         let data: Data
         do {
-            data = try Data(contentsOf: url)
+            data = try readCapped(url)
+        } catch let error as PlayAlongMIDIError {
+            throw error
         } catch {
             throw PlayAlongMIDIError.unreadable(
                 name: url.lastPathComponent,
@@ -37,7 +50,31 @@ enum PlayAlongMIDI {
         return try notes(data: data, name: url.lastPathComponent)
     }
 
+    /// Reads the file size-capped and memory-mapped.
+    ///
+    /// The stat check refuses a huge file before its bytes are touched;
+    /// `mappedIfSafe` maps rather than copies the rest; and the post-read count
+    /// still guards the case where the metadata was unavailable (symlink,
+    /// non-regular file, metadata error) or the file grew between the two.
+    private static func readCapped(_ url: URL) throws -> Data {
+        let limit = maximumFileSize
+        let name = url.lastPathComponent
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > limit {
+            throw PlayAlongMIDIError.tooLarge(name: name, bytes: size, limit: limit)
+        }
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard data.count <= limit else {
+            throw PlayAlongMIDIError.tooLarge(name: name, bytes: data.count, limit: limit)
+        }
+        return data
+    }
+
     static func notes(data: Data, name: String) throws -> [PlayAlongNote] {
+        guard data.count <= maximumFileSize else {
+            throw PlayAlongMIDIError.tooLarge(
+                name: name, bytes: data.count, limit: maximumFileSize)
+        }
         var sequence: MusicSequence?
         let created = NewMusicSequence(&sequence)
         guard created == noErr, let sequence else {
@@ -45,10 +82,13 @@ enum PlayAlongMIDI {
         }
         defer { DisposeMusicSequence(sequence) }
 
+        // `.anyType`: CoreAudio sniffs the SMF header itself, which also covers
+        // RIFF-wrapped (.rmid) variants we may see in the wild. Spelled as the
+        // enum case, not `rawValue: 0` force-unwrapped.
         let loaded = MusicSequenceFileLoadData(
             sequence,
             data as CFData,
-            MusicSequenceFileTypeID(rawValue: 0)!,
+            .anyType,
             MusicSequenceLoadFlags(rawValue: 0))
         guard loaded == noErr else {
             throw PlayAlongMIDIError.unreadable(name: name, reason: "CoreAudio error \(loaded)")
@@ -62,6 +102,17 @@ enum PlayAlongMIDI {
     }
 
     /// Note events of every music track, in performance order.
+    ///
+    /// The expected sequence is the union of all non-tempo tracks: a play-along
+    /// `.mid` is expected to hold its exercise anywhere in the file, and
+    /// `AVMIDIPlayer` plays exactly the same union, so scoring against every
+    /// track keeps the expected notes and the audible backing track in step.
+    ///
+    /// The consequence is that a multi-instrument arrangement is scored against
+    /// every part: a lesson file must contain only the part the learner plays
+    /// (a single-track export), otherwise notes from other instruments become
+    /// expected notes the learner is asked to match. Choosing one track is a
+    /// track-picker feature, not a silent heuristic here.
     static func readNotes(from sequence: MusicSequence) -> [PlayAlongNote] {
         var tempoTrack: MusicTrack?
         MusicSequenceGetTempoTrack(sequence, &tempoTrack)

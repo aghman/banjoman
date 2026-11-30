@@ -129,12 +129,20 @@ final class PlayAlongViewModel {
     }
 
     /// Stops the run, scores it and persists the best accuracy.
+    ///
+    /// The playhead is re-read after `finish()` because the service tears the
+    /// player down there: the final `elapsed`/`duration` only survive in its
+    /// retained snapshot. `isRunning` is re-asserted after every `await`, so a
+    /// poll that was already in flight when the user pressed stop cannot leave
+    /// the overlay looking like a live run.
     func stop() async {
         guard isRunning else { return }
         isRunning = false
         stopPolling()
         let final = await service.finish()
         score = final
+        applyPlayhead(await service.snapshot())
+        isRunning = false
         isFinished = true
         if let message = await service.errorMessage {
             errorMessage = message
@@ -156,6 +164,12 @@ final class PlayAlongViewModel {
             while !Task.isCancelled {
                 guard let self else { return }
                 let snapshot = await self.service.snapshot()
+                // `stop()`/`cancel()` can land while `snapshot()` is in flight:
+                // the task is cancelled but the already-suspended call still
+                // resumes with a snapshot taken before the stop. Applying it
+                // would re-set `isRunning` and show the pre-stop score again,
+                // so a cancelled poll discards its result instead.
+                guard !Task.isCancelled else { return }
                 self.apply(snapshot)
                 if !snapshot.isPlaying {
                     // Natural end of the MIDI: score and persist it.
@@ -174,12 +188,18 @@ final class PlayAlongViewModel {
 
     private func apply(_ snapshot: PlayAlongSnapshot) {
         score = snapshot.score
+        applyPlayhead(snapshot)
+        if snapshot.isPlaying {
+            isRunning = true
+        }
+    }
+
+    /// Updates the run clock only, never the score or the running flag, so a
+    /// snapshot taken after the run ended cannot resurrect it.
+    private func applyPlayhead(_ snapshot: PlayAlongSnapshot) {
         if snapshot.isPlaying || snapshot.duration > 0 {
             elapsed = snapshot.elapsed
             duration = snapshot.duration
-        }
-        if snapshot.isPlaying {
-            isRunning = true
         }
     }
 
@@ -188,6 +208,7 @@ final class PlayAlongViewModel {
         isRunning = false
         let final = await service.finish()
         score = final
+        isRunning = false
         isFinished = true
         if let message = await service.errorMessage {
             errorMessage = message

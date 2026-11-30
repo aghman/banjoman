@@ -33,11 +33,15 @@ struct MIDISummary: Sendable, Equatable {
 enum MIDIImportError: LocalizedError, Equatable {
     /// The bytes are not a readable Standard MIDI File.
     case unreadable(name: String, reason: String)
+    /// The file is past `MIDIImporter.maximumFileSize`.
+    case tooLarge(name: String, bytes: Int, limit: Int)
 
     var errorDescription: String? {
         switch self {
         case .unreadable(let name, let reason):
             return "“\(name)” could not be read as MIDI: \(reason)"
+        case .tooLarge(let name, let bytes, let limit):
+            return "“\(name)” is too large to import (\(bytes) bytes; the limit is \(limit))."
         }
     }
 }
@@ -57,13 +61,23 @@ enum MIDIImporter {
     /// Tempo used by CoreAudio when a file has no tempo event.
     static let defaultTempo: Double = 120
 
+    /// Largest `.mid` the importer will load.
+    ///
+    /// The import is user-initiated on an arbitrary file, and a Standard MIDI
+    /// File is a few hundred KB; 16 MiB is the same ceiling the play-along and
+    /// tab readers apply to the same bytes.
+    static let maximumFileSize = 16 << 20
+
     /// Parses the file at `url`.
     /// - Throws: `MIDIImportError.unreadable` when the file is missing or not
-    ///   a Standard MIDI File.
+    ///   a Standard MIDI File, and `MIDIImportError.tooLarge` past
+    ///   `maximumFileSize`.
     static func analyze(fileAt url: URL) throws -> MIDISummary {
         let data: Data
         do {
-            data = try Data(contentsOf: url)
+            data = try readCapped(url)
+        } catch let error as MIDIImportError {
+            throw error
         } catch {
             throw MIDIImportError.unreadable(
                 name: url.lastPathComponent,
@@ -72,9 +86,32 @@ enum MIDIImporter {
         return try analyze(data: data, name: url.lastPathComponent)
     }
 
+    /// Reads the file size-capped and memory-mapped: the stat check refuses a
+    /// huge file before its bytes are touched, `mappedIfSafe` maps the rest,
+    /// and the post-read count still guards unavailable metadata or a file that
+    /// grew in between.
+    private static func readCapped(_ url: URL) throws -> Data {
+        let limit = maximumFileSize
+        let name = url.lastPathComponent
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > limit {
+            throw MIDIImportError.tooLarge(name: name, bytes: size, limit: limit)
+        }
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard data.count <= limit else {
+            throw MIDIImportError.tooLarge(name: name, bytes: data.count, limit: limit)
+        }
+        return data
+    }
+
     /// Parses `data`; `name` only labels errors (the file name shown to the user).
-    /// - Throws: `MIDIImportError.unreadable` when CoreAudio cannot read the bytes.
+    /// - Throws: `MIDIImportError.unreadable` when CoreAudio cannot read the bytes,
+    ///   `MIDIImportError.tooLarge` past `maximumFileSize`.
     static func analyze(data: Data, name: String) throws -> MIDISummary {
+        guard data.count <= maximumFileSize else {
+            throw MIDIImportError.tooLarge(
+                name: name, bytes: data.count, limit: maximumFileSize)
+        }
         var sequence: MusicSequence?
         let created = NewMusicSequence(&sequence)
         guard created == noErr, let sequence else {
@@ -82,12 +119,12 @@ enum MIDIImporter {
         }
         defer { DisposeMusicSequence(sequence) }
 
-        // Any-type hint: CoreAudio sniffs the SMF header itself, which also
+        // `.anyType`: CoreAudio sniffs the SMF header itself, which also
         // covers RIFF-wrapped (.rmid) variants we may see in the wild.
         let loaded = MusicSequenceFileLoadData(
             sequence,
             data as CFData,
-            MusicSequenceFileTypeID(rawValue: 0)!,
+            .anyType,
             MusicSequenceLoadFlags(rawValue: 0))
         guard loaded == noErr else {
             throw MIDIImportError.unreadable(name: name, reason: Self.describe(loaded))
