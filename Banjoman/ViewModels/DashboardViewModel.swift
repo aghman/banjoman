@@ -27,9 +27,10 @@ import GRDB
 /// - **Recent imports**: `songs` ordered by `imported_at` desc, limit 5 —
 ///   literally `SongRepository.recentlyImported`, observed.
 /// - **Next lesson**: the first not-yet-complete lesson (by `sort_order`) of
-///   the module `LearningPath` says to continue: an unlocked module in
-///   progress, else the first unlocked one with lessons. Gated exactly like
-///   the hub, so a locked module is never recommended.
+///   the module `LearningPath.continueModule` names — the shared "continue
+///   next" rule the hub uses too (ban-47e.2), so an unlocked module in
+///   progress wins and a completed or lesson-less module never suggests one.
+///   Gated exactly like the hub, so a locked module is never recommended.
 ///
 /// *Now* and the calendar are injected for deterministic tests; `live()` uses
 /// the wall clock and `.current`. A model built without a database (store
@@ -179,6 +180,11 @@ final class DashboardViewModel {
     /// `true` once at least one session is logged, whatever its recency.
     var hasStoredPractice: Bool { !sessionsQuery.value.isEmpty }
 
+    /// `true` once at least one lesson row is stored, so the view can tell
+    /// "content not seeded" from "everything complete" through the model
+    /// instead of reaching into the observation (review MINOR 3).
+    var hasStoredLessons: Bool { !lessonsQuery.value.isEmpty }
+
     /// Daily mean accuracy of scored entries, oldest day first — the same
     /// series the Progress tab charts.
     var accuracyTrend: [ProgressViewModel.AccuracyPoint] {
@@ -289,7 +295,9 @@ final class DashboardViewModel {
     }
 
     /// The recommendation itself. See the header comment for the rule;
-    /// `stages` decides module order and gates, exactly as the hub does.
+    /// `stages` decides module order and gates, and the target module comes
+    /// from `LearningPath.continueModule` — the same rule the hub's
+    /// "Continue learning" uses, so the two never diverge (ban-47e.2).
     static func nextLesson(
         lessons: [Lesson],
         completedLessonIDs: Set<Int64>,
@@ -297,10 +305,7 @@ final class DashboardViewModel {
     ) -> NextLesson? {
         let modules = LearningPath(stages: stages)
             .modules(lessons: lessons, completedLessonIDs: completedLessonIDs)
-        let open = modules.filter {
-            $0.isUnlocked && $0.totalLessons > 0 && $0.status != .complete
-        }
-        guard let target = open.first(where: { $0.status == .inProgress }) ?? open.first else {
+        guard let target = LearningPath.continueModule(in: modules) else {
             return nil
         }
         let candidates = lessons

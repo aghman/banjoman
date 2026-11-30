@@ -200,13 +200,11 @@ final class LearningViewModel {
 
     var lockedModules: [LearningModule] { modules.filter { $0.status.isLocked } }
 
-    /// The next module worth opening: one that is unlocked and unfinished,
-    /// otherwise the first unlocked one. Drives "Continue learning".
+    /// The next module worth opening — `LearningPath.continueModule`, the one
+    /// shared rule the dashboard's recommendation uses too (ban-47e.2), so an
+    /// unlocked module with zero lessons is skipped here exactly as there.
     var continueModuleID: String? {
-        let open = unlockedModules
-        return (open.first(where: { $0.status == .inProgress })
-                ?? open.first(where: { $0.status == .available })
-                ?? open.first)?.id
+        LearningPath.continueModule(in: modules)?.id
     }
 
     func module(id: String?) -> LearningModule? {

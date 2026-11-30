@@ -9,8 +9,8 @@ import Charts
 /// `DashboardViewModel`, which observes the practice log, library and learning
 /// tables, so the cards update live when another module writes. Navigation is
 /// injected as closures — the shell owns the sidebar selection (ARCHITECTURE.md
-/// navigation map: Quick Tune → Tuner, recent imports → Library, next lesson →
-/// Lessons).
+/// navigation map: Quick Tune → Tuner, recent imports → Library, Continue
+/// Learning → LessonDetailView).
 struct DashboardView: View {
     let model: DashboardViewModel
 
@@ -18,8 +18,10 @@ struct DashboardView: View {
     var onQuickTune: () -> Void = {}
     /// "Open Library" → the shell selects the Library module.
     var onOpenLibrary: () -> Void = {}
-    /// "Continue" → the shell selects the Lessons module.
-    var onOpenLessons: () -> Void = {}
+    /// "Continue" → the shell selects the Lessons module and opens this
+    /// recommendation in the lesson detail view (ARCHITECTURE.md:299,
+    /// review MINOR 4).
+    var onOpenLesson: (DashboardViewModel.NextLesson) -> Void = { _ in }
 
     var body: some View {
         Group {
@@ -80,7 +82,7 @@ struct DashboardView: View {
                         label: "practised")
                     metric(
                         value: "\(model.streakDays)",
-                        label: "day streak")
+                        label: model.streakCaption)  // rendered (review MINOR 6)
                     Spacer()
                 }
 
@@ -213,7 +215,9 @@ struct DashboardView: View {
                                 .font(.caption)
                                 .foregroundColor(Color(hex: "9A9A9A"))
                         }
-                        .accessibilityIdentifier("dashboard.import.\(song.id ?? -1)")
+                        .accessibilityIdentifier(
+                            song.id.map { "dashboard.import.\($0)" }
+                                ?? "dashboard.import.unsaved")  // no -1 sentinel (review NIT 7)
                     }
                 }
             }
@@ -244,13 +248,13 @@ struct DashboardView: View {
                                 .foregroundColor(Color(hex: "9A9A9A"))
                         }
                     }
-                    Button(action: onOpenLessons) {
+                    Button { onOpenLesson(lesson) } label: {
                         Label("Continue", systemImage: "book")
                     }
                     .buttonStyle(.bordered)
                     .tint(Color(hex: "8B5A2B"))
                     .accessibilityIdentifier("dashboard.continueLearning")
-                } else if model.lessonsQuery.value.isEmpty {
+                } else if !model.hasStoredLessons {
                     Text("Learning content has not been seeded yet.")
                         .font(.callout)
                         .foregroundColor(Color(hex: "9A9A9A"))

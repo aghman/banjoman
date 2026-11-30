@@ -71,8 +71,9 @@ final class DashboardTests: XCTestCase {
         let lessons = LessonRepository(database: database)
         let progress = ProgressRepository(database: database)
 
-        // Practice log: three sessions this week (Wed, Mon, Sun — the Sunday
-        // one has no duration), plus two out-of-week ones (Fri, last Mon).
+        // Practice log: four in-week sessions (Wed 1800 s, Tue 600 s,
+        // Mon 900 s, Sun nil → 0) and two out-of-week ones (Fri 11-21 = 5000 s,
+        // Mon 11-17 = 3600 s; their sum is 8600 s).
         let wed = try await practise.addSession(
             PractiseSession(date: daysAgo(0), durationSeconds: 1_800))
         let mon = try await practise.addSession(
@@ -122,8 +123,8 @@ final class DashboardTests: XCTestCase {
 
         let model = await makeModel()
 
-        // Hours this week: Wed + Mon + Sun (nil→0) = 3300 s. The two
-        // out-of-week sessions (11 600 s) must not leak in.
+        // Hours this week: Wed + Tue + Mon (Sun nil → 0) = 3300 s. The two
+        // out-of-week sessions (8 600 s) must not leak in.
         XCTAssertEqual(model.secondsThisWeek, 3_300)
         XCTAssertEqual(model.hoursThisWeek, 3_300.0 / 3_600, accuracy: 1e-9)
         XCTAssertEqual(model.formattedHoursThisWeek, "55 min")
@@ -210,9 +211,13 @@ final class DashboardTests: XCTestCase {
             session(daysAgo(0), 100),      // Wed — in week
             session(daysAgo(6), 200),      // Thu 11-20 — previous week
             session(daysAgo(3), nil),      // Sun — in week, no duration
-            session(daysAgo(4), -50),      // Sat — in week, clamped to 0
+            session(daysAgo(2), -50),      // Mon — IN week, so the clamp runs
         ]
-        // Week of the reference date: Sun 2025-11-23 … Sat 2025-11-29.
+        // Week of the reference date: Sun 2025-11-23 … Sat 2025-11-29. The
+        // negative row sits inside the week (review rev-20261130-092950-2727
+        // asked to move it from daysAgo(4), an out-of-week Saturday that let
+        // the row drop on the date filter instead of exercising max(0,)), so
+        // this total only holds if the clamp turns -50 into 0.
         XCTAssertEqual(DashboardViewModel.secondsThisWeek(
             sessions: sessions, calendar: utc, referenceDate: referenceDate), 100)
         XCTAssertEqual(DashboardViewModel.secondsThisWeek(
@@ -333,6 +338,98 @@ final class DashboardTests: XCTestCase {
         XCTAssertTrue(model.accuracyTrend.isEmpty)
         XCTAssertTrue(model.recentImports.isEmpty)
         XCTAssertNil(model.nextLesson)
+    }
+
+    // MARK: - ban-47e.2 follow-ups (review rev-20261130-092950-2727)
+
+    /// MINOR 3: the view learns "content not seeded" from the model, not by
+    /// reaching into `lessonsQuery.value`.
+    func testHasStoredLessonsTracksSeeding() async throws {
+        let model = await makeModel()
+        XCTAssertFalse(model.hasStoredLessons, "fresh store: nothing seeded")
+
+        try await LessonRepository(database: database).add(
+            Lesson(title: "Holding the Pick", module: "rudiments", sortOrder: 1))
+        await waitUntil { model.hasStoredLessons }
+        XCTAssertTrue(model.hasStoredLessons)
+    }
+
+    /// MINOR 5: one rule, in one place. An unlocked module with zero lessons
+    /// is not a continue target; an in-progress one beats the first unlocked.
+    func testContinueModuleRule() {
+        func module(_ id: String, _ status: LearningModule.Status,
+                    _ total: Int, _ done: Int) -> LearningModule {
+            LearningModule(id: id, title: id, order: 1, status: status,
+                           totalLessons: total, completedLessons: done)
+        }
+        XCTAssertNil(LearningPath.continueModule(in: [
+            module("rudiments", .complete, 2, 2),
+            module("rolls", .available, 0, 0),   // unlocked but empty
+        ]), "nothing left to continue")
+        XCTAssertEqual(LearningPath.continueModule(in: [
+            module("rudiments", .available, 2, 0),
+            module("rolls", .inProgress, 3, 1),
+        ])?.id, "rolls", "in progress wins over the first unlocked")
+        XCTAssertEqual(LearningPath.continueModule(in: [
+            module("rudiments", .complete, 2, 2),
+            module("rolls", .available, 3, 0),
+            module("chords", .available, 1, 0),
+        ])?.id, "rolls", "else the first unlocked module with lessons")
+    }
+
+    /// MINOR 5, end to end: when a module unlocks with zero stored lessons,
+    /// the hub and the dashboard must agree that there is nothing to continue.
+    func testHubAndDashboardAgreeWhenAModuleUnlocksEmpty() async throws {
+        let lessonsRepo = LessonRepository(database: database)
+        let progress = ProgressRepository(database: database)
+        // rudiments: two lessons, both complete → the rolls gate clears, but
+        // no rolls rows exist (unlocked, empty).
+        for index in 1...2 {
+            let lesson = try await lessonsRepo.add(Lesson(
+                title: "R\(index)", module: "rudiments", sortOrder: index))
+            try await progress.markCompleted(lessonId: try XCTUnwrap(lesson.id))
+        }
+
+        let dashboard = await makeModel()
+        let hub = LearningViewModel(database: database, stages: .fallbackCurriculum)
+        defer { hub.stopObserving() }
+        await waitUntil { hub.lessonsQuery.isLoaded && hub.progressQuery.isLoaded }
+
+        XCTAssertEqual(hub.module(id: "rolls")?.status, .available,
+                       "rolls is unlocked and empty in this fixture")
+        XCTAssertNil(dashboard.nextLesson,
+                     "the dashboard must not recommend lessons from an empty module")
+        XCTAssertNil(hub.continueModuleID,
+                     "the hub shares the same rule — they cannot disagree")
+    }
+
+    /// MINOR 4: the dashboard's recommendation is openable through the hub's
+    /// selections — module then lesson — landing on the lesson detail pane,
+    /// which is exactly what BanjomanApp's `onOpenLesson` closure does.
+    func testContinueRecommendationOpensLessonDetailThroughHub() async throws {
+        let lessonsRepo = LessonRepository(database: database)
+        let progress = ProgressRepository(database: database)
+        var rudiments: [Lesson] = []
+        for index in 1...2 {
+            rudiments.append(try await lessonsRepo.add(Lesson(
+                title: "R\(index)", module: "rudiments", sortOrder: index)))
+        }
+        // 1/2 = 50% < 80%: rolls stays locked; the target is rudiments #2.
+        try await progress.markCompleted(lessonId: try XCTUnwrap(rudiments[0].id))
+
+        let dashboard = await makeModel()
+        let hub = LearningViewModel(database: database, stages: .fallbackCurriculum)
+        defer { hub.stopObserving() }
+        await waitUntil { hub.lessonsQuery.isLoaded && hub.progressQuery.isLoaded }
+
+        let next = try XCTUnwrap(dashboard.nextLesson)
+        XCTAssertEqual(next.lessonID, rudiments[1].id)
+        XCTAssertTrue(hub.select(moduleID: next.moduleID),
+                       "a recommended module is unlocked, so it selects")
+        XCTAssertTrue(hub.select(lessonID: next.lessonID),
+                       "a recommended lesson is in it, so it opens")
+        XCTAssertEqual(hub.lessonPane, .lessonDetail)
+        XCTAssertEqual(hub.selectedLesson?.id, next.lessonID)
     }
 
     // MARK: - Helpers

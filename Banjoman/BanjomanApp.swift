@@ -100,7 +100,14 @@ struct BanjomanApp: App {
                 model: dashboardModel,
                 onQuickTune: { selectedModule = .tuner },
                 onOpenLibrary: { selectedModule = .library },
-                onOpenLessons: { selectedModule = .lessons })
+                onOpenLesson: { lesson in
+                    // ban-47e.2: Continue Learning → LessonDetailView
+                    // (ARCHITECTURE.md:299) — open the recommended lesson,
+                    // not just the sidebar module.
+                    selectedModule = .lessons
+                    learningModel.select(moduleID: lesson.moduleID)
+                    learningModel.select(lessonID: lesson.lessonID)
+                })
         case .tuner:
             TunerView()
         case .library:

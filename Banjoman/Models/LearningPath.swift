@@ -258,6 +258,29 @@ struct LearningPath: Equatable, Sendable {
         return result
     }
 
+    // MARK: - Continue rule
+
+    /// The single "continue next" module rule, shared by the Lessons hub
+    /// (`LearningViewModel.continueModuleID`) and the dashboard's next-lesson
+    /// recommendation (`DashboardViewModel.nextLesson`) so they can never
+    /// diverge (review rev-20261130-092950-2727 MINOR).
+    ///
+    /// The next module worth opening is an unlocked one that still has work to
+    /// do: a module in progress wins, otherwise the first (in path order)
+    /// unlocked module that is neither complete nor empty. A module that
+    /// unlocked with zero stored lessons contributes nothing to continue, so
+    /// it is excluded.
+    ///
+    /// - parameter modules: resolved path, in order (see `modules(lessons:)`).
+    /// - returns: the module to open, or `nil` when nothing remains unlocked
+    ///   with lessons left to do.
+    static func continueModule(in modules: [LearningModule]) -> LearningModule? {
+        let open = modules.filter {
+            $0.isUnlocked && $0.totalLessons > 0 && $0.status != .complete
+        }
+        return open.first(where: { $0.status == .inProgress }) ?? open.first
+    }
+
     /// `"open-tunes"` → `"Open Tunes"`: a readable title for content that has no
     /// seed metadata.
     static func displayName(forModule id: String) -> String {
