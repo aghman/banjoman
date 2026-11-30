@@ -50,6 +50,21 @@ final class PlaybackViewModel {
     /// Documents directory the player does.
     let tablature: TablatureViewModel
 
+    /// Animated fretboard for the loaded track (ban-3pc.2).
+    ///
+    /// Same ownership pattern as `tablature`, and fed from the tab document, so
+    /// the lit positions are the exact string/fret the tab prints: one source,
+    /// one clock, no second interpretation of the music.
+    let fretboard: FretboardViewModel
+
+    /// `true` while the transport is advancing. Lets the fretboard (and any
+    /// later live surface) read liveness without pattern-matching `state`
+    /// (ban-3pc.2, additive).
+    var isPlaying: Bool {
+        if case .playing = state { return true }
+        return false
+    }
+
     /// Called when a playback session ends — stop, a new load, natural end —
     /// with the time actually spent playing. The app wires this to the practice
     /// log (ban-02f.4). Not observed state: it is a side-channel, not UI.
@@ -88,6 +103,7 @@ final class PlaybackViewModel {
             ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         self.documentsDirectory = documents
         self.tablature = TablatureViewModel(documentsDirectory: documents)
+        self.fretboard = FretboardViewModel()
         self.now = now
     }
 
@@ -201,8 +217,9 @@ final class PlaybackViewModel {
         position = 0
         previewNotice = nil
         clearLoop()
-        // Tab (ban-3pc.1): no file, no staff.
+        // Tab (ban-3pc.1): no file, no staff. Fretboard (ban-3pc.2) likewise.
         tablature.clear()
+        fretboard.clear()
         state = .idle
     }
 

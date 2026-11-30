@@ -24,6 +24,42 @@ struct TrackPlayerView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
 
+                    // Fretboard (ban-3pc.2): lit positions are the tab's own
+                    // fretted notes; the change handlers are the only sync
+                    // path. Deleting them makes the hosted fretboard tests fail.
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Fretboard")
+                            .font(.caption)
+                            .foregroundColor(Color(hex: "9A9A9A"))
+                        FretboardView(fretboard: playback.fretboard,
+                                      isLive: playback.isPlaying)
+                            .frame(height: 150)
+                            .onChange(of: playback.position) { _, newValue in
+                                playback.fretboard.sync(
+                                    to: newValue,
+                                    isPlaying: playback.isPlaying,
+                                    rate: playback.tempo)
+                            }
+                            .onChange(of: playback.tablature.document) { _, document in
+                                playback.fretboard.load(document: document)
+                            }
+                            .onAppear {
+                                // Adopt whatever state the models already hold:
+                                // the document can arrive before this view is
+                                // hosted (tab parses while the player was away),
+                                // and a change handler cannot deliver a value
+                                // that changed pre-appearance. Verified: with
+                                // these three handlers removed the hosted test
+                                // fails (0 events, clock pinned at 0.0).
+                                playback.fretboard.load(document: playback.tablature.document)
+                                playback.fretboard.sync(
+                                    to: playback.position,
+                                    isPlaying: playback.isPlaying,
+                                    rate: playback.tempo)
+                            }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
                     PlaybackControlsView(model: playback)
                         .frame(maxWidth: 560)
 

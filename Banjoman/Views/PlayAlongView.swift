@@ -30,6 +30,34 @@ struct PlayAlongView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     scorePanel
                     progressPanel
+
+                    // Fretboard (ban-3pc.2): the expected positions light with
+                    // the run. `elapsed` is published by the 120 ms poll, so the
+                    // canvas interpolates between samples through the shared
+                    // clock — these handlers are its only sync path, and the
+                    // hosted tests fail if they are removed.
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Fretboard")
+                            .font(.caption)
+                            .foregroundColor(Color(hex: "9A9A9A"))
+                        FretboardView(fretboard: model.fretboard, isLive: model.isRunning)
+                            .frame(height: 150)
+                            .onChange(of: model.elapsed) { _, newValue in
+                                // rate: 1 is a real coupling: PlayAlongService
+                                // runs the MIDI at file tempo with no rate
+                                // control, and PlayAlongSnapshot carries no
+                                // rate. If a tempo control is added to the
+                                // run, thread it through the snapshot and
+                                // pass it here — the clock is rate-aware.
+                                model.fretboard.sync(to: newValue, isPlaying: model.isRunning,
+                                                     rate: 1)
+                            }
+                            .onAppear {
+                                model.fretboard.sync(to: model.elapsed,
+                                                     isPlaying: model.isRunning, rate: 1)
+                            }
+                    }
+
                     noteStrip
                 }
                 .padding(24)

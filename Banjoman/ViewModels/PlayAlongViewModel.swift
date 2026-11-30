@@ -25,6 +25,14 @@ final class PlayAlongViewModel {
     /// Overall score an attempt needs to pass and mark the exercise complete.
     let passThreshold: Double
 
+    /// Fretboard highlighting the expected notes (ban-3pc.2).
+    ///
+    /// Owned by the model like everything else here; fed from the same
+    /// `notes` the note strip renders, so the lit positions and the scored
+    /// sequence cannot disagree. Sync is anchored to `elapsed` — the run's
+    /// only timeline.
+    let fretboard = FretboardViewModel()
+
     // MARK: - Private
 
     private let service: PlayAlongServicing
@@ -88,6 +96,13 @@ final class PlayAlongViewModel {
             notes = []
             errorMessage = error.localizedDescription
         }
+        // Fretboard (ban-3pc.2): expected notes -> fretted positions. An empty
+        // note list (failure or a noteless file) clears the board. Reset the
+        // run clock with the content so a re-load on a long-lived model can
+        // never show the previous tune's region (review rev-20261130-082751-
+        // 5086, notes): `elapsed` is the play-along's only timeline.
+        elapsed = 0
+        fretboard.load(expectedNotes: notes)
     }
 
     // MARK: - Transport
