@@ -97,6 +97,10 @@ struct PlaybackControlsView: View {
                         }
                 )
                 .accessibilityIdentifier("playback.seekBar")
+                .accessibilityLabel("Seek position")
+                .accessibilityValue(dur > 0
+                    ? "\(Self.formatTime(currentPosition)) of \(Self.formatTime(dur))"
+                    : "no track loaded")
             }
             .frame(height: 12)
 

@@ -61,6 +61,10 @@ struct BanjomanApp: App {
             .preferredColorScheme(.dark)
             .frame(minWidth: 900, minHeight: 600)
         }
+        // ban-if3.4: Cmd+1…5 reach every sidebar module from any focus.
+        .commands {
+            AppNavigationCommands(selection: $selectedModule)
+        }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
     }

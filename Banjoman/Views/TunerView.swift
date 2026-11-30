@@ -62,6 +62,8 @@ struct TunerView: View {
                 set: { viewModel.setConcertPitch($0) }
             ), in: 415...466)
                 .frame(width: 120)
+                .accessibilityLabel("Concert pitch A4")
+                .accessibilityValue(TunerAccessibility.concertPitchValue(viewModel.concertA4))
             Text("\(Int(viewModel.concertA4)) Hz")
                 .foregroundColor(Color(hex: "E6E6E6"))
                 .font(.caption)
@@ -72,6 +74,9 @@ struct TunerView: View {
                 .fill(viewModel.isTonePlaying ? Color(hex: "F5A623")
                       : viewModel.isListening ? Color(hex: "4CAF50") : Color(hex: "F44336"))
                 .frame(width: 8, height: 8)
+                .accessibilityLabel(
+                    TunerAccessibility.listeningStatus(isListening: viewModel.isListening,
+                                                       isTonePlaying: viewModel.isTonePlaying))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -93,6 +98,7 @@ struct TunerView: View {
                 }
             }
             .frame(width: 80)
+            .accessibilityLabel("Manual string lock")
         }
     }
 
@@ -110,6 +116,8 @@ struct TunerView: View {
                 )
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Tuner string display")
         .padding(.top, 40)
         .padding(.horizontal, 40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -153,6 +161,11 @@ struct TunerView: View {
                     .buttonStyle(.plain)
                     .foregroundColor(Color(hex: "F5A623"))
                     .help("Play reference tone for string \(s.number) (\(s.note)\(s.octave))")
+                    .accessibilityLabel(
+                        TunerAccessibility.referenceToneButtonLabel(
+                            for: s,
+                            frequency: viewModel.toneFrequency(for: s),
+                            isPlaying: viewModel.toneStringNumber == s.number))
                     Spacer()
                 }
             }
@@ -183,25 +196,26 @@ private struct StringColumn: View {
     let isActive: Bool
     let concertA4: Double
 
+    // ban-if3.4: honor System Settings → Accessibility → Reduce Motion.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var centsOffset: Double {
         guard let r = reading, r.detectedString == banjoString.number else { return 0 }
         let target = banjoString.adjustedFrequency(a4: concertA4)
         return 1200 * log2(r.frequency / target)
     }
 
-    private var isInTune: Bool {
-        abs(centsOffset) < 3
-    }
-
-    private var isClose: Bool {
-        abs(centsOffset) < 10
+    private var zone: TunerAccessibility.Zone {
+        .forCents(centsOffset, isActive: isActive)
     }
 
     private var needleColor: Color {
-        if !isActive { return Color(hex: "9A9A9A") }
-        if isInTune { return Color(hex: "4CAF50") }
-        if isClose { return Color(hex: "FFC107") }
-        return Color(hex: "F44336")
+        switch zone {
+        case .inactive: return Color(hex: "9A9A9A")
+        case .inTune: return Color(hex: "4CAF50")
+        case .near: return Color(hex: "FFC107")
+        case .out: return Color(hex: "F44336")
+        }
     }
 
     private var label: String {
@@ -247,7 +261,8 @@ private struct StringColumn: View {
                     .fill(needleColor)
                     .frame(width: 56, height: 3)
                     .offset(y: needleOffset)
-                    .animation(.easeOut(duration: 0.08), value: needleOffset)
+                    .animation(TunerAccessibility.needleAnimation(reduceMotion: reduceMotion),
+                               value: needleOffset)
             }
 
             // Cents label
@@ -262,6 +277,14 @@ private struct StringColumn: View {
             }
         }
         .frame(width: 80)
+        // ban-if3.4: one VoiceOver element per column, e.g.
+        // "String 3, G3, target 196 hertz. +12 cents, out of tune."
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(TunerAccessibility.stringColumnLabel(
+            for: banjoString, concertA4: concertA4, isLocked: isLocked))
+        .accessibilityValue(TunerAccessibility.stringColumnValue(
+            cents: isActive ? centsOffset : nil, zone: zone))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private var needleOffset: CGFloat {
