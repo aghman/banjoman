@@ -79,10 +79,10 @@ final class PlaybackCompletionTimerTests: XCTestCase {
 
     /// There is deliberately no `resume()` variant here: `AVMIDIPlayer` also
     /// invokes its completion handler on `stop()`, which `pause()` calls, so a
-    /// paused run reports completion before `resume()` is even reached and a
-    /// "resumed run reaches its end" test would only measure that stale
-    /// handler (filed as a follow-up — see ban-bo3's comment). Both call sites
-    /// go through the same `finishNaturally()`, which the test above covers.
+    /// paused run would report a completion that is not a natural end. That
+    /// stale-callback bug is fixed in ban-dbp (see
+    /// `PlaybackPauseSurvivalTests`), and both `play()` and `resume()` still
+    /// go through the same `finishNaturally()` path covered above.
 
     // MARK: - Helpers
 

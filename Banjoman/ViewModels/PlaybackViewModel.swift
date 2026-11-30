@@ -91,6 +91,17 @@ final class PlaybackViewModel {
     private var midiPlayer: AVMIDIPlayer?
     private var soundFontURL: URL?
     private var progressTimer: Timer?
+    /// Token identifying the current playback run (ban-dbp).
+    ///
+    /// `AVMIDIPlayer` invokes its `play(completionHandler:)` block from
+    /// `stop()` as well as at the end of the file, and `pause()` stops the
+    /// player to freeze the position. The completion that pause provokes used
+    /// to run `finishNaturally()` a fraction of a second later and flip a
+    /// paused run to `.stopped`, which also made `resume()` (guarded on
+    /// `.paused`) a silent no-op. Each run now gets a fresh token; a handler
+    /// whose token no longer matches belongs to a run that was paused,
+    /// stopped, or replaced and is discarded.
+    private var playbackGeneration = 0
 
     // MARK: - Lifecycle
 
@@ -166,12 +177,7 @@ final class PlaybackViewModel {
             errorMessage = "No track loaded."
             return
         }
-        player.play {
-            // Completion — playback ended naturally; the session is over.
-            Task { @MainActor in
-                self.finishNaturally()
-            }
-        }
+        startPlaybackRun(on: player)
         startProgressTimer()
         beginPlaybackSegment()
         position = player.currentPosition
@@ -183,6 +189,10 @@ final class PlaybackViewModel {
 
     func pause() {
         guard let player = midiPlayer else { return }
+        // Invalidate the run before stopping: AVMIDIPlayer invokes the run's
+        // completion handler from `stop()`, and that completion is not the
+        // file's natural end (ban-dbp).
+        invalidatePlaybackRun()
         player.stop()
         stopProgressTimer()
         finishPlaybackSegment()
@@ -194,26 +204,29 @@ final class PlaybackViewModel {
     }
 
     func resume() {
-        guard case .paused = state, let player = midiPlayer else { return }
-        player.currentPosition = player.currentPosition
-        player.play {
-            Task { @MainActor in
-                self.finishNaturally()
-            }
-        }
+        guard case .paused(let pausedAt, let pausedDuration) = state, let player = midiPlayer else { return }
+        // Start from the position pause published, not whatever
+        // `player.currentPosition` drifted to while `stop()` was taking effect:
+        // that drift (tens of ms here) would otherwise make the progress bar
+        // jump on every resume (ban-dbp).
+        player.currentPosition = pausedAt
+        startPlaybackRun(on: player)
         startProgressTimer()
         beginPlaybackSegment()
-        position = player.currentPosition
-        state = .playing(
-            currentPosition: player.currentPosition,
-            duration: player.duration
-        )
+        // Publish `pausedAt` rather than re-reading the player: the run is
+        // already advancing by the time a readback happens, and the first 0.1 s
+        // tick corrects any difference a moment later.
+        position = pausedAt
+        state = .playing(currentPosition: pausedAt, duration: pausedDuration)
     }
 
     func stop() {
         // Closing the player ends the practice session first: `currentTrack` is
         // cleared below, and the practice log needs it (ban-02f.4).
         endPlaybackSession()
+        // Same stop()-provoked completion as `pause()`: invalidate before
+        // stopping so a late callback cannot turn `.idle` into `.stopped`.
+        invalidatePlaybackRun()
         midiPlayer?.stop()
         stopProgressTimer()
         midiPlayer = nil
@@ -239,6 +252,38 @@ final class PlaybackViewModel {
         stopProgressTimer()
         endPlaybackSession()
         state = .stopped
+    }
+
+    /// Starts `player` on a new run and registers that run's completion
+    /// handler. Both `play()` and `resume()` go through here so the two call
+    /// sites cannot drift apart on completion handling (ban-dbp).
+    private func startPlaybackRun(on player: AVMIDIPlayer) {
+        playbackGeneration &+= 1
+        let generation = playbackGeneration
+        player.play { [weak self] in
+            // Completion — either the file ended naturally or `stop()` was
+            // called on this run. Which one is decided by the token check.
+            Task { @MainActor in
+                self?.handlePlaybackCompletion(generation: generation)
+            }
+        }
+    }
+
+    /// Retires the current run so a completion it still owes (AVMIDIPlayer
+    /// fires one from `stop()`) is discarded instead of ending the transport
+    /// (ban-dbp). Must be called before any `stop()` on the player.
+    private func invalidatePlaybackRun() {
+        playbackGeneration &+= 1
+    }
+
+    /// Runs a completion handler on behalf of the run it was registered for.
+    /// A token from a run that has since been paused, stopped, or replaced is
+    /// a stale callback, not a natural end.
+    private func handlePlaybackCompletion(generation: Int) {
+        guard generation == playbackGeneration else { return }
+        // Belt and braces: only a live transport can finish naturally.
+        guard isPlaying else { return }
+        finishNaturally()
     }
 
     /// Records a muted "not previewable yet" notice (ban-9af.7 review MINOR).
