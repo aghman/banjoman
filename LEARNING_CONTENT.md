@@ -723,13 +723,14 @@ D ────2── (index)
 B ────3── (middle)
 G ────2── (index, barre)
 D ────4── (pinky)
-g ────2── (index, barre)
+g ────x── (mute — the 5th string's peg is at the 5th fret, so it has no frets 1-4)
 ```
-Root on 2nd string. Movable shape:
-- 2nd fret = E
-- 4th fret = F#
-- 5th fret = G
-- 9th fret = B
+Root on 2nd string (one fret above the barre). Movable shape:
+- 2nd fret = D
+- 4th fret = E
+- 5th fret = F
+- 7th fret = G
+- 9th fret = A
 
 ## Barre Technique
 - Roll your index finger slightly onto its side (the bony edge presses better)
@@ -825,7 +826,7 @@ Play each progression with clean chord changes. Use the metronome at 60 BPM — 
 
 Playing above the 5th fret unlocks the upper register — essential for breaks and solos.
 
-## D Position (5th Fret)
+## C Position (5th Fret)
 ```
 D ───5── (index)
 B ───5── (index, barre)
@@ -833,7 +834,7 @@ G ───5── (index)
 D ───5── (index)
 g ───5── (index)
 ```
-Full 5th fret barre = D major.
+A full barre at the 5th fret sounds C major (C-E-G), not D major.
 
 ## The "D-Tuning" Shape
 ```
@@ -843,7 +844,7 @@ G ───7──
 D ───7──
 g ───0── (or 7)
 ```
-Barre at 7th fret = E major.
+A barre at the 7th fret sounds D major (the open 5th string adds a G drone), not E major.
 
 ## Vamping
 Vamping is the rhythmic chord "chop" used for backup. Choke the strings with left hand immediately after strumming:
@@ -855,13 +856,14 @@ Vamping is the rhythmic chord "chop" used for backup. Choke the strings with lef
 ## Up-the-Neck Practice
 Play G-C-D7 entirely above the5th fret:
 ```
-| G (12th, D-shape) | C (17th, F-shape) | D7 (10th) | G (12th) |
+| G (7th, D-shape) | C (10th, F-shape) | D7 (10th) | G (7th, D-shape) |
 ```
+The D-shape's root is on the 2nd string, one fret above the barre; the F-shape's root is on the 4th string at the barre.
 
 **Quiz (3 questions):**
-1. What chord does a full barre at the5th fret produce in Open G? → *(D major)*
+1. What chord does a full barre at the5th fret produce in Open G? → *(C major)*
 2. What is vamping? → *(Rythmic chord chopping where you mute the strings after each strum)*
-3. Where would you play a G major chord using a D-shape barre? → *(12th fret)*
+3. Where would you play a G major chord using a D-shape barre? → *(7th fret)*
 
 ---
 

@@ -92,11 +92,13 @@ enum ChordCatalog {
             aliases: ["G7", "G Seventh"]),
 
         Entry(diagram: ChordDiagram(
-            key: "d-5th-fret-barre", title: "D Position (5th Fret)",
+            key: "d-5th-fret-barre", title: "C Major (5th Fret Barre)",
             positions: [position(5, finger: 1), position(5, finger: 1), position(5, finger: 1),
                         position(5, finger: 1), position(5, finger: 1)],
             barres: [ChordBarre(fret: 5, strings: 1...5, finger: 1)])!,
-            aliases: ["5th Fret Barre", "Full Barre 5", "D Position"]),
+            // The full barre at fret 5 sounds C–E–G (C major), not D; the
+            // lesson's old "D Position" label was content bug ban-3pc.4.
+            aliases: ["5th Fret Barre", "Full Barre 5", "C Position"]),
 
         Entry(diagram: ChordDiagram(
             key: "d-tuning-shape", title: "The \u{201C}D-Tuning\u{201D} Shape (7th Fret)",
