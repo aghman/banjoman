@@ -22,10 +22,10 @@ final class SeedContentIntegrityTests: XCTestCase {
         let database = try AppDatabase.inMemory()
         let stored = try SeedDataLoader.bundled().seed(into: database)
         XCTAssertTrue(stored.inserted)
-        XCTAssertEqual(stored.lessonCount, 22)
+        XCTAssertEqual(stored.lessonCount, SeedDataLoader.expectedLessonCount)
 
         let rows = try await LessonRepository(database: database).all()
-        XCTAssertEqual(rows.count, 22)
+        XCTAssertEqual(rows.count, SeedDataLoader.expectedLessonCount)
         return try rows.map { lesson in
             Seeded(module: lesson.module,
                    title: lesson.title,
