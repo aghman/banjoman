@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-test:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16
+        run: sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer
+
+      - name: Cache SwiftPM and Derived Data
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            .build/ci
+          key: ${{ runner.os }}-swiftpm-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-
+
+      - name: Build
+        run: |
+          xcodebuild -scheme Banjoman -configuration Debug -derivedDataPath .build/ci -destination 'platform=macOS' build
+
+      - name: Test
+        run: |
+          xcodebuild -scheme Banjoman -configuration Debug -derivedDataPath .build/ci -destination 'platform=macOS' test

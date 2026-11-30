@@ -70,6 +70,16 @@ enum ImportError: LocalizedError, Equatable {
 struct ImportedSong: Sendable, Equatable {
     let source: URL
     let song: Song
+    /// Duration/tempo/track detail for a `.mid` file; `nil` for other formats
+    /// and for `.mid` files CoreAudio could not parse (the row is still
+    /// imported — the player reports the failure when it tries to load it).
+    let midi: MIDISummary?
+
+    init(source: URL, song: Song, midi: MIDISummary? = nil) {
+        self.source = source
+        self.song = song
+        self.midi = midi
+    }
 }
 
 /// One file refused because its content is already in the library.
@@ -166,6 +176,17 @@ actor ImportService {
     ///   duplicates and storage failures.
     @discardableResult
     func importFile(at url: URL, metadata: ImportMetadata? = nil) async throws -> Song {
+        try await importFileWithDetails(at: url, metadata: metadata).song
+    }
+
+    /// `importFile` plus the `.mid` summary that `importFiles` reports
+    /// (ban-9af.2). The parse is best-effort: a `.mid` CoreAudio cannot read is
+    /// still stored, so the library lists what the user dropped and playback
+    /// surfaces the real error. `nil` for every other format.
+    private func importFileWithDetails(
+        at url: URL,
+        metadata: ImportMetadata?
+    ) async throws -> (song: Song, midi: MIDISummary?) {
         let fileExtension = url.pathExtension.lowercased()
         guard let format = ImportFormat.detect(fileExtension: fileExtension) else {
             throw ImportError.unsupportedFormat(fileExtension: fileExtension)
@@ -178,6 +199,11 @@ actor ImportService {
             throw ImportError.unreadableFile(
                 name: url.lastPathComponent,
                 reason: error.localizedDescription)
+        }
+
+        var midi: MIDISummary?
+        if format == .midi {
+            midi = try? MIDIImporter.analyze(data: data, name: url.lastPathComponent)
         }
 
         let relativePath = fileStore.relativePath(
@@ -208,7 +234,8 @@ actor ImportService {
             tags: "[]")
 
         do {
-            return try await repository.add(song)
+            let inserted = try await repository.add(song)
+            return (inserted, midi)
         } catch {
             // Do not leave a copied file behind when the row cannot be written.
             try? fileStore.remove(relativePath: relativePath, fileManager: fileManager)
@@ -222,8 +249,9 @@ actor ImportService {
         var report = ImportReport()
         for url in urls where url.isFileURL {
             do {
-                let song = try await importFile(at: url)
-                report.imported.append(ImportedSong(source: url, song: song))
+                let result = try await importFileWithDetails(at: url, metadata: nil)
+                report.imported.append(
+                    ImportedSong(source: url, song: result.song, midi: result.midi))
             } catch let error as ImportError {
                 switch error {
                 case .duplicate(let title):

@@ -8,6 +8,7 @@ Caps at 2 dispatches per tick. Prints one line per dispatch, nothing when idle.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,8 +26,26 @@ def bd_json(*args: str):
     return json.loads(out.stdout or "[]")
 
 
+def live_pidfile(profile: str) -> int | None:
+    pidfile = ROOT / ".build" / "agent-logs" / f"{profile}.pid"
+    if not pidfile.exists():
+        return None
+    try:
+        pid = int(pidfile.read_text().strip())
+    except ValueError:
+        pidfile.unlink(missing_ok=True)
+        return None
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        pidfile.unlink(missing_ok=True)
+        return None
+    return pid
+
+
 def main() -> int:
     busy = {i.get("assignee") for i in bd_json("list", "--status", "in_progress")}
+    busy |= {p for p in PROFILES if live_pidfile(p)}
     ready = bd_json("ready", "--exclude-type", "epic")
     served = 0
 

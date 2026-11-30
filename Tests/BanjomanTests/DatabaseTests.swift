@@ -30,8 +30,9 @@ final class DatabaseTests: XCTestCase {
         let appDatabase = try AppDatabase.open(at: databaseURL)
 
         XCTAssertEqual(appDatabase.schemaVersion, AppDatabase.currentSchemaVersion)
-        XCTAssertEqual(appDatabase.schemaVersion, 1)
-        XCTAssertEqual(try appDatabase.appliedMigrations(), ["v1"])
+        // v2 (ban-02f.4) adds the session's song/lesson links.
+        XCTAssertEqual(appDatabase.schemaVersion, 2)
+        XCTAssertEqual(try appDatabase.appliedMigrations(), ["v1", "v2"])
 
         let tables = try appDatabase.dbQueue.read { db in
             try String.fetchAll(
@@ -55,21 +56,21 @@ final class DatabaseTests: XCTestCase {
         try appDatabase.migrate()
         try appDatabase.migrate()
 
-        XCTAssertEqual(appDatabase.schemaVersion, 1)
-        XCTAssertEqual(try appDatabase.appliedMigrations(), ["v1"])
+        XCTAssertEqual(appDatabase.schemaVersion, 2)
+        XCTAssertEqual(try appDatabase.appliedMigrations(), ["v1", "v2"])
         let songCount = try appDatabase.dbQueue.read { db in try Song.fetchCount(db) }
         XCTAssertEqual(songCount, 1)
 
         // Re-opening the same file must not re-run v1 either.
         let reopened = try AppDatabase.open(at: databaseURL)
-        XCTAssertEqual(try reopened.appliedMigrations(), ["v1"])
-        XCTAssertEqual(reopened.schemaVersion, 1)
+        XCTAssertEqual(try reopened.appliedMigrations(), ["v1", "v2"])
+        XCTAssertEqual(reopened.schemaVersion, 2)
     }
 
     func testInMemoryDatabaseMigrates() throws {
         let appDatabase = try AppDatabase.inMemory()
-        XCTAssertEqual(appDatabase.schemaVersion, 1)
-        XCTAssertEqual(try appDatabase.appliedMigrations(), ["v1"])
+        XCTAssertEqual(appDatabase.schemaVersion, 2)
+        XCTAssertEqual(try appDatabase.appliedMigrations(), ["v1", "v2"])
     }
 
     func testDefaultDatabaseURLIsInApplicationSupport() throws {

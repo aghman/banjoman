@@ -3,7 +3,13 @@ import SwiftUI
 /// Play/Pause/Stop controls for MIDI playback.
 /// Renders tempo slider, progress bar, and loop controls.
 struct PlaybackControlsView: View {
-    @State private var viewModel = PlaybackViewModel()
+    /// App-owned model. When supplied the controls drive it, so the time played
+    /// can be logged to the practice log when playback stops (ban-02f.4).
+    /// Without one the view keeps a private model, as before.
+    var model: PlaybackViewModel? = nil
+    @State private var localModel = PlaybackViewModel()
+
+    private var viewModel: PlaybackViewModel { model ?? localModel }
 
     var body: some View {
         VStack(spacing: 12) {

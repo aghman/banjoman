@@ -80,7 +80,21 @@ fi
 
 LOG_DIR="$REPO/.build/agent-logs"
 mkdir -p "$LOG_DIR"
-LOG="$LOG_DIR/$BEAD.log"
+PIDFILE="$LOG_DIR/$PROFILE.pid"
 
-nohup hermes -p "$PROFILE" chat -q "$PROMPT" >"$LOG" 2>&1 &
-echo "served $BEAD to $PROFILE (pid $!, log $LOG)"
+# One live session per profile: bd state alone is not enough (a second launcher
+# can read the store between the launch and the agent's claim).
+if [[ -f "$PIDFILE" ]]; then
+  holder="$(cat "$PIDFILE" 2>/dev/null || true)"
+  if [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null; then
+    echo "refusing: $PROFILE already has a running session (pid $holder)" >&2
+    exit 3
+  fi
+  rm -f "$PIDFILE"
+fi
+
+LOG="$LOG_DIR/$BEAD.log"
+nohup bash -c 'hermes -p "$1" chat -q "$2" >"$4" 2>&1; rc=$?; rm -f "$3"; exit $rc' \
+  _ "$PROFILE" "$PROMPT" "$PIDFILE" "$LOG" >/dev/null 2>&1 &
+echo $! > "$PIDFILE"
+echo "served $BEAD to $PROFILE (pid $(cat "$PIDFILE"), log $LOG)"

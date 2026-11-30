@@ -25,6 +25,13 @@ test:
 	$(XCBUILD) test
 
 # ═══════════════════════════════════════════════════
+# CI pipeline — matches .github/workflows/ci.yml
+# ═══════════════════════════════════════════════════
+ci:
+	$(MAKE) build DERIVED=.build/ci
+	$(MAKE) test DERIVED=.build/ci
+
+# ═══════════════════════════════════════════════════
 # Build then launch the app
 # ═══════════════════════════════════════════════════
 run: build

@@ -6,6 +6,9 @@ struct BanjomanApp: App {
     @State private var playbackModel = PlaybackViewModel()
     // Owned here (not by MetronomeView) so metronome state survives view switches — ban-959.2.
     @State private var metronomeModel = MetronomeViewModel()
+    // Same reason for the Lessons hub: tab and module selection survive switching
+    // sidebar modules (ban-02f.1).
+    @State private var learningModel = LearningViewModel.live()
     @State private var selectedModule: Module = .dashboard
 
     init() {
@@ -20,6 +23,14 @@ struct BanjomanApp: App {
             try SeedDataLoader.bundled().seed(into: database)
         } catch {
             NSLog("Banjoman: could not seed learning content: \(error)")
+        }
+
+        // Practice log (ban-02f.4): when a player session closes, log the time
+        // actually played. The practice log model is owned by the hub model, so
+        // the session appears in the tab live.
+        let practiceLog = learningModel.practiceLog
+        playbackModel.onSessionEnded = { summary in
+            practiceLog.recordPlayback(summary)
         }
     }
 
@@ -79,7 +90,7 @@ struct BanjomanApp: App {
         case .library:
             LibraryView(playbackModel: playbackModel)
         case .lessons:
-            LessonsPlaceholderView()
+            LessonsHubView(model: learningModel)
         case .metronome:
             MetronomeView(model: metronomeModel)
         }
@@ -125,7 +136,7 @@ struct LibraryView: View {
 
             // Preview with playback controls
             VStack {
-                PlaybackControlsView()
+                PlaybackControlsView(model: playbackModel)
                     .frame(width: 400)
                 Spacer()
             }
