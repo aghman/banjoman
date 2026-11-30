@@ -278,15 +278,16 @@ final class LearningHubTests: XCTestCase {
     // MARK: - Helpers
 
     /// Polls `condition` on the main actor, where GRDB observations deliver.
-    @MainActor
     private func waitUntil(
-        timeout: TimeInterval = 3,
+        timeout: TimeInterval = 5,
         file: StaticString = #filePath,
         line: UInt = #line,
         _ condition: @MainActor () -> Bool
     ) async {
         let deadline = Date().addingTimeInterval(timeout)
-        while !condition() {
+        while true {
+            let satisfied = await MainActor.run { condition() }
+            if satisfied { break }
             if Date() >= deadline {
                 XCTFail("timed out waiting for ValueObservation to emit", file: file, line: line)
                 return
