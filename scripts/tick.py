@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -29,6 +30,13 @@ STATE = ROOT / ".build" / "tick-state.json"
 LOG = ROOT / ".build" / "tick.log"
 PROFILES = ["backend-dev", "frontend-dev", "qa-engineer", "devops-engineer"]
 CAP = 4
+# A bead that was served recently and did not close usually means the work is
+# waiting on an external gate (review approval) or a commit — re-serving it
+# every tick burns a session for nothing. Cool off before retrying.
+COOLDOWN_SECONDS = 45 * 60
+# Per-agent derived-data dirs are ~1 GB each; below this much free space the
+# reviewer one-shots start dying with ENOSPC and tests fail spuriously.
+MIN_FREE_BYTES = 12 * 1024**3
 BUILD_TIMEOUT = 25 * 60
 DRY = "--dry-run" in sys.argv[1:]
 
@@ -142,10 +150,12 @@ def commit_wave(state: dict) -> dict:
     return state
 
 
-def dispatch(served_already: set[str]) -> list[str]:
+def dispatch(state: dict) -> list[str]:
     busy = {i.get("assignee") for i in bd_json("list", "--status", "in_progress")}
     busy |= {p for p in PROFILES if live(p)}
     ready = bd_json("ready", "--exclude-type", "epic")
+    served_map = state.setdefault("served", {})
+    now = int(time.time())
     served: list[str] = []
 
     for profile in PROFILES:
@@ -158,7 +168,7 @@ def dispatch(served_already: set[str]) -> list[str]:
             i for i in ready
             if label in (i.get("labels") or [])
             and "needs:hardware" not in (i.get("labels") or [])
-            and i["id"] not in served_already
+            and now - int(served_map.get(i["id"], 0)) >= COOLDOWN_SECONDS
         ]
         candidates.sort(key=lambda i: (i.get("priority", 9), i.get("created_at", "")))
         if not candidates:
@@ -172,10 +182,32 @@ def dispatch(served_already: set[str]) -> list[str]:
         text = (out.stdout + out.stderr).strip()
         if out.returncode == 0:
             log(text)
+            served_map[bead] = now
+            saved = state
+            save_state(saved)
             served.append(bead)
         else:
             log(f"serve refused for {bead}/{profile}: {text}")
     return served
+
+
+def prune_build_cache() -> int:
+    """Delete inactive per-agent derived-data dirs; returns bytes freed."""
+    keep = set(PROFILES) | {"tick", "commit"}
+    freed = 0
+    for path in sorted(ROOT.joinpath(".build").glob("derivedData*")):
+        if not path.is_dir():
+            continue
+        name = path.name.replace("derivedData-", "").replace("derivedData", "")
+        if name in keep:
+            continue
+        for profile in PROFILES:
+            if profile in path.name:
+                break
+        else:
+            freed += sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+            shutil.rmtree(path, ignore_errors=True)
+    return freed
 
 
 def main() -> int:
@@ -193,7 +225,19 @@ def main() -> int:
         except SystemExit as exc:
             return int(exc.code or 1)
 
-    dispatched = dispatch(set())
+    free = shutil.disk_usage(ROOT).free
+    if free < MIN_FREE_BYTES and DRY:
+        log(f"dry run: would prune inactive caches ({free / 2**30:.1f} GiB free)")
+    elif free < MIN_FREE_BYTES:
+        log(f"low disk: {free / 2**30:.1f} GiB free — pruning inactive build caches")
+        freed = prune_build_cache()
+        log(f"pruned {freed / 2**30:.1f} GiB")
+        free = shutil.disk_usage(ROOT).free
+        if free < MIN_FREE_BYTES // 2:
+            log(f"still low ({free / 2**30:.1f} GiB) — not dispatching new sessions")
+            return 0
+
+    dispatched = dispatch(state)
     if not dispatched:
         log("no dispatchable beads for idle profiles")
     else:
