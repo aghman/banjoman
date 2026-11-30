@@ -18,10 +18,11 @@ import Foundation
 ///         "large text" needing only 3.0; on panels it clears the 3.0
 ///         large-text and non-text graphics minimums).
 ///   wood    #8B5A2B on #1E1E1E  2.85  on #2A2A2A  2.46  → decorative in the
-///         shell/transport (sidebar tint, loop-band stroke). KNOWN FINDING:
-///         used as body-text foreground in LessonListView, PracticeLogView,
-///         LearningProgressView and MarkdownContentView, which fails AA —
-///         filed as a follow-up bead outside this module's file area.
+///         shell/transport (sidebar tint, loop-band stroke). ban-0mv FIXED:
+///         the four text-role usages in LessonListView, PracticeLogView,
+///         LearningProgressView and MarkdownContentView now use textDim or
+///         accent (see the ban-0mv pairs below); wood remains only for
+///         strokes, tints and chart-mark graphics.
 enum AppPalette {
 
     // MARK: - Roles (hex from ARCHITECTURE.md "Color Scheme")
@@ -112,6 +113,17 @@ enum AppPalette {
               minimum: 3.0, usage: "needle on meter track"),
         .init(name: "out/panel-graphic", foreground: out, background: panel,
               minimum: 3.0, usage: "needle on meter track"),
+        // ban-0mv: text-role foregrounds that used to paint wood (#8B5A2B,
+        // 2.85/2.46 — AA failure) in the Lessons/Practice/Markdown views.
+        // The replacements are audited here so a regression must re-audit.
+        .init(name: "lessonRow.chevron/panel", foreground: textDim, background: panel,
+              minimum: 4.5, usage: "LessonRowView affordance chevron (ban-0mv wood→textDim)"),
+        .init(name: "markdown.bullet/background", foreground: textDim, background: background,
+              minimum: 4.5, usage: "Markdown list bullet/number markers (ban-0mv wood→textDim)"),
+        .init(name: "practice.messageIcon/background", foreground: accent, background: background,
+              minimum: 4.5, usage: "PracticeLogView message header glyph (ban-0mv wood→accent)"),
+        .init(name: "progress.messageIcon/panel", foreground: accent, background: panel,
+              minimum: 4.5, usage: "LearningProgressView message-panel glyph (ban-0mv wood→accent)"),
     ]
 
     /// Pairs that fail their declared minimum. Empty == palette is AA-clean

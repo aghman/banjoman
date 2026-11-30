@@ -187,7 +187,9 @@ struct LessonRowView: View {
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(Color(hex: "8B5A2B"))
+                    // ban-0mv: wood (2.46:1 on the panel) failed AA as a
+                    // foreground; textDim (5.10:1) keeps the affordance legible.
+                    .foregroundColor(Color(hex: "9A9A9A"))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)

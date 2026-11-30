@@ -248,7 +248,9 @@ struct LearningProgressView: View {
         VStack(spacing: 10) {
             Image(systemName: "chart.xyaxis.line")
                 .font(.system(size: 34))
-                .foregroundColor(Color(hex: "8B5A2B"))
+                // ban-0mv: header-role glyph on the panel; accent (7.08:1)
+                // replaces wood (2.46:1), which failed AA as a foreground.
+                .foregroundColor(Color(hex: "F5A623"))
             Text(title)
                 .font(.title3.weight(.semibold))
                 .foregroundColor(Color(hex: "E6E6E6"))

@@ -118,7 +118,9 @@ struct PracticeLogView: View {
         VStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 30))
-                .foregroundColor(Color(hex: "8B5A2B"))
+                // ban-0mv: this glyph anchors the message header, so it takes
+                // the accent (8.23:1) instead of wood (2.85:1 on #1E1E1E).
+                .foregroundColor(Color(hex: "F5A623"))
             Text(title)
                 .font(.headline)
                 .foregroundColor(Color(hex: "E6E6E6"))

@@ -147,7 +147,9 @@ struct MarkdownBlockView: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text(verbatim: row.bullet)
                         .font(.body.monospacedDigit())
-                        .foregroundColor(Color(hex: "8B5A2B"))
+                        // ban-0mv: a body-text marker; wood is 2.85:1 on the
+                        // lesson background and fails AA, textDim is 5.92:1.
+                        .foregroundColor(Color(hex: "9A9A9A"))
                         .frame(minWidth: 18, alignment: .trailing)
                     inline(row.text, base: .body)
                         .fixedSize(horizontal: false, vertical: true)
