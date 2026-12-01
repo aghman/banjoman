@@ -13,7 +13,7 @@ BUILD_NUM ?= 1
 BUNDLE_ID ?= com.banjoman.app
 
 
-.PHONY: build run clean app test deps nuke
+.PHONY: build run clean app test deps nuke package dmg release notarize
 
 # ═══════════════════════════════════════════════════
 # Build the app binary
@@ -107,6 +107,8 @@ app: build
 	@echo '    <string>Banjoman needs microphone access for the tuner.</string>' >> $(PLIST)
 	@echo '    <key>CFBundleIconFile</key>'                      >> $(PLIST)
 	@echo '    <string>AppIcon</string>'                        >> $(PLIST)
+	@echo '    <key>CFBundlePackageType</key>'                   >> $(PLIST)
+	@echo '    <string>APPL</string>'                           >> $(PLIST)
 	@echo '</dict>'                                              >> $(PLIST)
 	@echo '</plist>'                                             >> $(PLIST)
 	@echo "✅ $(APP_NAME) created"
@@ -124,7 +126,7 @@ DMG_NAME := Banjoman-$(VERSION).dmg
 
 package: app
 	@echo "📦 Packaging $(APP_NAME) version $(VERSION)…"
-	@codesign --force --deep --sign "-" "$(APP_DIR)" && echo "   Code signing: adhoc (SIGN_IDENTITY=$(SIGN_IDENTITY))" || (echo "   Code signing failed" && exit 1)
+	@codesign --force --deep --sign "$(SIGN_IDENTITY)" "$(APP_DIR)" && echo "   Code signing: $(SIGN_IDENTITY)" || (echo "   Code signing failed" && exit 1)
 	@echo "   Notarization requires Apple credentials; run 'make notarize' to attempt"
 	@echo "✅ Package ready at $(APP_DIR)"
 
