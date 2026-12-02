@@ -117,9 +117,6 @@ app: build
 # ═══════════════════════════════════════════════════
 # Release packaging: versioning, signing, notarization, dmg
 # ═══════════════════════════════════════════════════
-VERSION   ?= 0.1.0
-BUILD_NUM ?= 1
-BUNDLE_ID ?= com.banjoman.app
 SIGN_IDENTITY ?= -
 NOTARIZE_KEYCHAIN ?= -
 DMG_NAME := Banjoman-$(VERSION).dmg
